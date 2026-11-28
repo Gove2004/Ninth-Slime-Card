@@ -40,6 +40,11 @@ namespace Slime.DevTools
                     app.Replace(new HomeScreen());
                     break;
 
+                // 不看完成旗标，随时重开一场教程，用于验收教学步骤与对话排版。
+                case "tutorial":
+                    app.Replace(new BattleScreen(new TutorialLesson()));
+                    break;
+
                 case "festival":
                 {
                     // 新春装饰偏好循环：跟随日期 → 常开 → 关闭。回主页直接看效果。

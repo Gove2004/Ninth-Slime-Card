@@ -57,6 +57,8 @@ namespace Slime.Game
         private const float EndTurnY = -200f;
 
         private BattleSession session;
+        /// <summary>非空表示这一场是新手教程：会话、对话条与收尾都交给它接管。</summary>
+        private readonly TutorialLesson lesson;
         private readonly List<CardView> handViews = new List<CardView>();
         private readonly List<Floating> floats = new List<Floating>();
         private readonly List<PortraitPunch> hitPunches = new List<PortraitPunch>();
@@ -189,10 +191,13 @@ namespace Slime.Game
             public int dir;
         }
 
-        public BattleScreen()
+        public BattleScreen(TutorialLesson tutorial = null)
         {
+            lesson = tutorial;
             var app = GameApp.I;
-            session = app.Director.CreateBattle(app.Director.DeckCount * 131 + app.Director.Chapter * 7919);
+            session = lesson != null
+                ? lesson.CreateSession(app.Cards)
+                : app.Director.CreateBattle(app.Director.DeckCount * 131 + app.Director.Chapter * 7919);
         }
 
         public override string BgKey
@@ -213,6 +218,16 @@ namespace Slime.Game
             BuildDragLayer();
 
             RefreshAll();
+
+            if (lesson != null)
+            {
+                lesson.Attach(Root);
+                // 教程不显示章节赛程与滚动战报：它们和 Gove 的台词抢同一块注意力。
+                stageChip.gameObject.SetActive(false);
+                banner.gameObject.SetActive(false);
+                // 出牌区常驻：Gove 第一句就指着这块牌桌，平时藏起来玩家找不到落点。
+                dropZone.gameObject.SetActive(true);
+            }
 
             // 开场玩法提示不再弹：出牌区常驻「拖 到 此 处 打 出」，教学已经够用，
             // 每场都弹一次 toast 反而打断节奏。
@@ -371,8 +386,8 @@ namespace Slime.Game
             Ui.Fixed(banner.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                 new Vector2(0f, -106f), new Vector2(760f, 32f));
 
-            // 右上：认输。哑光 GhostButton——它是最不该被点到的按钮，不能和结束回合抢金
-            var quit = Ui.GhostButton("Quit", Root, "认输", Theme.Caption, OnQuitClicked);
+            // 右上：认输（教程里换成跳过）。哑光 GhostButton——它是最不该被点到的按钮，不能和结束回合抢金
+            var quit = Ui.GhostButton("Quit", Root, lesson != null ? "跳过教程" : "认输", Theme.Caption, OnQuitClicked);
             Ui.Fixed(quit.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f),
                 new Vector2(-TopInset, -TopInset), new Vector2(150f, 54f));
 
@@ -716,7 +731,30 @@ namespace Slime.Game
             dropHot = false;
             dropBlocked = false;
 
-            if (dropZone != null && dropZone.gameObject.activeSelf)
+            if (lesson != null)
+            {
+                // 教程里不收起出牌区，只把拖拽时的高亮文字复位成常驻底态。
+                zoneShownAt = 0f;
+                if (dropZone != null)
+                {
+                    dropZone.gameObject.SetActive(true);
+                    dropZone.localScale = Vector3.one;
+                }
+
+                if (dropZoneLabel != null)
+                {
+                    dropZoneLabel.text = "拖 到 此 处 打 出";
+                    dropZoneLabel.color = Theme.Text;
+                }
+
+                if (dropZoneFill != null)
+                {
+                    dropZoneFill.sprite = SpriteForge.Panel(26,
+                        Theme.WithAlpha(Theme.AccentDeep, 0.18f), Theme.WithAlpha(Theme.Accent, 0.55f), 3);
+                    dropZoneFill.color = Color.white;
+                }
+            }
+            else if (dropZone != null && dropZone.gameObject.activeSelf)
             {
                 Tween.Scale(dropZone, dropZone.localScale.x, 0.94f, 0.16f, Easing.OutQuad,
                     () => { if (dropZone != null) { dropZone.gameObject.SetActive(false); } });
@@ -1069,6 +1107,8 @@ namespace Slime.Game
                 return;
             }
 
+            lesson?.OnCardPlayed(session);
+
             // 五系法术各走专属音；攻击/自用牌再落回通用斩击/出牌音
             string seriesSfx = card.Def != null ? SeriesSfx(card.Def.Series) : null;
             GameApp.I.Audio.PlaySfx(seriesSfx ?? (attack ? "slash" : "play_card"));
@@ -1107,12 +1147,19 @@ namespace Slime.Game
 
             hoverIndex = -1;
             RefreshHand();
+            lesson?.OnEndTurn();
             GameApp.I.Run(EnemyTurnRoutine());
         }
 
         private void OnQuitClicked()
         {
             GameApp.I.Audio.PlaySfx("ui_click");
+            if (lesson != null)
+            {
+                lesson.Skip();
+                return;
+            }
+
             // 认输即本局结束：走统一的失败结算，而不是只记一次战斗
             GameApp.I.Director.SettleDefeat(session);
             GameApp.I.PersistMeta();
@@ -1473,6 +1520,7 @@ namespace Slime.Game
             RefreshAll();
             yield return new WaitForSeconds(0.4f);
 
+            lesson?.OnPlayerTurnStart(session);
             session.StartPlayerTurn();
             DrainEvents();
             RefreshAll();
@@ -1551,6 +1599,12 @@ namespace Slime.Game
             {
                 Object.Destroy(endSkipCatcher);
                 endSkipCatcher = null;
+            }
+
+            if (lesson != null)
+            {
+                lesson.OnResult(victory);
+                return;
             }
 
             var app = GameApp.I;
@@ -2155,6 +2209,12 @@ namespace Slime.Game
         /// <summary>轻点提示出来的出牌区，1.8 秒没人用就自己收回去，免得挡住牌桌。</summary>
         private void TickDropZoneHint()
         {
+            // 教程的出牌区是常驻教学锚点，不参与 1.8 秒自动收起。
+            if (lesson != null)
+            {
+                return;
+            }
+
             if (dragView != null || dropZone == null || !dropZone.gameObject.activeSelf)
             {
                 return;

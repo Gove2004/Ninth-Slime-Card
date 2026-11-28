@@ -66,8 +66,9 @@ namespace Slime.Core
             new GlossaryEntry
             {
                 Key = "抽", Name = "抽牌", Group = GlossaryGroup.Rule, Status = StatusKind.None,
-                Text = "手牌不弃、跨回合保留。每回合开始把手牌补齐到 5 张：上一回合剩几张，这回合就只补几张。"
-                    + "效果牌可以临时把手牌推高到 10 张，但回合结束时只保留 5 张，多出来的弃掉。"
+                Text = "手牌不弃、跨回合保留。开局 3 张，之后每回合多 1 张，最多补齐到 5 张（后段章节 6 张）；"
+                    + "上一回合剩几张，这回合就只补几张。效果牌可以临时把手牌推高到 10 张，"
+                    + "但回合结束时只保留本回合的张数，多出来的弃掉。"
             },
             new GlossaryEntry
             {

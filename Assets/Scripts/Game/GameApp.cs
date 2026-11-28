@@ -375,6 +375,17 @@ namespace Slime.Game
             }
         }
 
+        /// <summary>
+        /// 登录后的统一落点：首次运行先打一场 Gove 的新手教程，完成后把旗标写进存档；
+        /// 之后每次启动直接进标题屏。开屏的登录恢复与登录屏都走这里，避免两条链路判断不一致。
+        /// </summary>
+        public void EnterMain()
+        {
+            Replace(TutorialLesson.NeedsTutorial(Meta)
+                ? (Screen)new BattleScreen(new TutorialLesson())
+                : new HomeScreen());
+        }
+
         #endregion
 
         #region 覆盖层

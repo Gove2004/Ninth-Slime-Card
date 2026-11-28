@@ -114,7 +114,7 @@ namespace Slime.Game
         {
             App.Fade(0f, 1f, Theme.Fast, () =>
             {
-                App.Replace(new HomeScreen());
+                App.EnterMain();
                 App.Fade(1f, 0f, Theme.Normal, null);
             });
         }

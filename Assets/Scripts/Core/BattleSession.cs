@@ -49,24 +49,17 @@ namespace Slime.Core
     /// </summary>
     public sealed class BattleRules
     {
-        /// <summary>
-        /// 手牌目标张数。每回合开始**补齐到这个数**，而不是固定抽 N 张。
-        ///
-        /// 两种做法的差别是玩法层面的：
-        /// - 固定抽 N 张：回合末弃光 → 每回合永远是同一个开局手感，上回合打掉几张毫无记忆点；
-        /// - 补齐到 N 张：开局 5 张，打出 3 张后回合结束，下回合只补 3 张。
-        ///   上一回合剩多少，直接决定这一回合有多少选择，玩家会开始为「留着不打」付代价，
-        ///   也会为「这回合必须打完，好把好牌洗回去」做计算。
-        ///
-        /// 配合回合末弃牌，手牌永远不会堆积，也不会出现「每回合都满手、永远出不完」的拖沓感。
-        /// </summary>
+        /// <summary>手牌目标张数。每回合开始**补齐到这个数**，而不是固定抽 N 张。</summary>
         public int HandTarget = 5;
 
         /// <summary>单张牌的效果最多能把抽牌推到多少张（防止「抽到死」类死循环）。</summary>
         public int HandLimit = 10;
 
-        /// <summary>开局手牌数。</summary>
-        public int StartingHand = 5;
+        /// <summary>开局手牌数。前几回合由此逐回合增长到 HandTarget。</summary>
+        public int StartingHand = 3;
+
+        /// <summary>每回合手牌目标增加几张。0 = 第一回合起就补齐到 HandTarget。</summary>
+        public int HandRampPerTurn = 1;
 
         public int EnergyPerTurn = 3;
 
@@ -76,6 +69,23 @@ namespace Slime.Core
         public static BattleRules Default()
         {
             return new BattleRules();
+        }
+
+        /// <summary>
+        /// 第 turn 回合补齐到几张：第 1 回合给 StartingHand，之后每回合 +HandRampPerTurn，
+        /// 封顶 HandTarget。
+        ///
+        /// 开局只给 3 张，是为了让玩家来得及把卡面读完再决定打哪张；第 3 回合起恢复满手选择，
+        /// 后期构筑不会因为开局节奏被削。补牌式抽牌仍然成立：上一回合剩几张，这回合就只补几张。
+        /// </summary>
+        public int TurnHandTarget(int turn)
+        {
+            int t = turn < 1 ? 1 : turn;
+            int ramp = HandRampPerTurn > 0 ? HandRampPerTurn : 0;
+            int grown = StartingHand + (t - 1) * ramp;
+            int cap = HandTarget < 0 ? 0 : HandTarget;
+            int result = grown < cap ? grown : cap;
+            return result < 0 ? 0 : result;
         }
     }
 
@@ -229,10 +239,11 @@ namespace Slime.Core
                 return;
             }
 
-            // 补牌式：把手牌补齐到目标张数，而不是固定抽 N 张。
+            // 补牌式：把手牌补齐到本回合目标，而不是固定抽 N 张。
             // 上一回合剩几张，这一回合就只补几张 —— 打出多少、补回多少。
+            // 前几回合的目标由 TurnHandTarget 逐回合抬升，开局不会一次性铺满一手牌。
             // 致盲扣的是「目标张数」，不是「抽取张数」，所以致盲期间手牌会更薄。
-            int target = rules.HandTarget - Player.GetStatus(StatusKind.Blind);
+            int target = rules.TurnHandTarget(TurnNumber) - Player.GetStatus(StatusKind.Blind);
             int drawCount = Math.Max(0, target) - Player.Hand.Count;
             Draw(Player, Math.Max(0, drawCount));
             RefreshPlayerEnergy();
@@ -364,15 +375,12 @@ namespace Slime.Core
             }
 
             // 回合结束**保留手牌**，只把超出的部分裁掉。
+            // 保留手牌是补牌式抽牌成立的前提：打出去几张、下回合就只补几张，
+            // 手牌数量被钉在目标张数上，既不会堆积，也不会「永远满手、永远出不完」。
             //
-            // 这是补牌式抽牌成立的前提：如果回合末整手弃光，「补齐到 5 张」就等价于
-            // 「每回合固定抽 5 张」，两种做法没有区别。保留手牌之后，
-            // 打出去几张、下回合就只补几张，手牌数量被钉在目标张数上，
-            // 既不会堆积（不用囤牌），也不会出现「永远满手、永远出不完」的拖沓。
-            //
-            // 裁到 HandTarget 而不是 HandLimit：效果抽牌允许临时超出手牌目标，
+            // 裁到本回合目标而不是 HandLimit：效果抽牌允许临时超出目标，
             // 但超出部分不该跨回合留下来变成永久牌库。
-            TrimHand(Player, rules.HandTarget);
+            TrimHand(Player, rules.TurnHandTarget(TurnNumber));
             ExpireOnPlayPowers(Player);
 
             TickEndOfTurn(Player);

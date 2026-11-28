@@ -447,8 +447,8 @@ namespace Slime.Core
             // 输出就不会变强，Boss 战必然变成单方面挨打。
             // 无限年按虚拟章节继续涨，封顶 10——能量无上限会让深层变成一回合清屏表演。
             rules.EnergyPerTurn = Math.Min(3 + (VirtualChapter - 1), 10);
-            // 手牌目标同样随章节 +1：后期牌库更杂，多一张选择才撑得住场面。
-            // 注意这是「补齐到几张」，不是「抽几张」——见 BattleRules.HandTarget。
+            // 后期把每回合手牌目标的上限抬到 6 张：牌库更杂，多一张选择才撑得住场面。
+            // 前几回合仍按 BattleRules.StartingHand 逐回合增长，不会一上来就铺满一手。
             rules.HandTarget = VirtualChapter >= 3 ? 6 : 5;
 
             var session = new BattleSession(Cards, enemy, Deck, seed, rules);

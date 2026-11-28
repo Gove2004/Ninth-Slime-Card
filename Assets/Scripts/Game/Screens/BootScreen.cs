@@ -145,7 +145,7 @@ namespace Slime.Game
                     if (loginOk)
                     {
                         App.Toast("欢迎回来 · " + App.Tap.Nickname);
-                        App.Replace(new HomeScreen());
+                        App.EnterMain();
                     }
                     else
                     {
