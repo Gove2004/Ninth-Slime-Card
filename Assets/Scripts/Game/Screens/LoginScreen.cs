@@ -77,7 +77,7 @@ namespace Slime.Game
                 new Vector2(130f, -128f), new Vector2(430f, 96f));
 
             status = Ui.Label("Status", Root, string.Empty, Theme.Body, Theme.TextDim, TextAlignmentOptions.TopLeft);
-            status.enableWordWrapping = true;
+            status.textWrappingMode = TextWrappingModes.Normal;
             Ui.Fixed(status.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
                 new Vector2(130f, -224f), new Vector2(600f, 96f));
 

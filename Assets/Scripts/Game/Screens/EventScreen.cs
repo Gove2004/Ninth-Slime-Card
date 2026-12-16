@@ -438,7 +438,7 @@ namespace Slime.Game
 
             var text = Ui.Label("Body", body, encounter.Body, Theme.H3,
                 Theme.Paper, TextAlignmentOptions.TopLeft);
-            text.enableWordWrapping = true;
+            text.textWrappingMode = TextWrappingModes.Normal;
             text.lineSpacing = 8f;
             Ui.Fixed(text.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(32f, -14f), new Vector2(textW, narrH + 8f));
@@ -453,7 +453,7 @@ namespace Slime.Game
                 float receiptTop = -(narrH + 74f);
                 var result = Ui.Label("Result", body, receipt, Theme.H3,
                     Theme.Paper, TextAlignmentOptions.TopLeft);
-                result.enableWordWrapping = true;
+                result.textWrappingMode = TextWrappingModes.Normal;
                 result.lineSpacing = 6f;
                 float h = Mathf.Max(44f, Ui.MeasureTextHeight(receipt, textW, Theme.H3));
                 Ui.Fixed(result.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),

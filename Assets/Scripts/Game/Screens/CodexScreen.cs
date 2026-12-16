@@ -484,7 +484,7 @@ namespace Slime.Game
             // 文本区宽度变成负数，TMP 会把每个字单独折成一行。
             var text = Ui.Label("Text", row.transform, entry.Text, Theme.Caption,
                 Theme.TextDim, TextAlignmentOptions.TopLeft);
-            text.enableWordWrapping = true;
+            text.textWrappingMode = TextWrappingModes.Normal;
             Ui.Fixed(text.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(24f, -44f), new Vector2(textWidth, height - 50f));
 

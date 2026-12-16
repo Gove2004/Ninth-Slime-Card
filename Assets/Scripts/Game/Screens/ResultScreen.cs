@@ -100,7 +100,7 @@ namespace Slime.Game
                     ? "四章全部打通——你走到了深渊的尽头。"
                     : "这趟冒险到此为止。已解锁的卡牌与成就都留着。",
                 Theme.Body, Theme.TextDim, TextAlignmentOptions.Left);
-            sub.enableWordWrapping = true;
+            sub.textWrappingMode = TextWrappingModes.Normal;
             Ui.Fixed(sub.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(244f, -224f), new Vector2(680f, 72f));
             Tween.FadeIn(sub, 0.3f, 0.18f, 0f, 1f);

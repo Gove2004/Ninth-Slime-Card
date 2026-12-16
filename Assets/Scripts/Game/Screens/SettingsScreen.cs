@@ -241,7 +241,7 @@ namespace Slime.Game
 
             var text = Ui.Label("Text", dialog.transform, "奖杯、图鉴与成就记录都会丢失，且无法恢复。",
                 Theme.Body, Theme.TextDim, TextAlignmentOptions.TopLeft);
-            text.enableWordWrapping = true;
+            text.textWrappingMode = TextWrappingModes.Normal;
             Ui.Fixed(text.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(48f, -138f), new Vector2(584f, 70f));
 

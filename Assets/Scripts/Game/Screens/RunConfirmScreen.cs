@@ -371,7 +371,7 @@ namespace Slime.Game
             string readout = DifficultyReadout(difficulty);
             var ro = Ui.Label("Readout", loadoutRoot, readout, Theme.Caption, Theme.WithAlpha(ink, 0.70f),
                 TextAlignmentOptions.Left);
-            ro.enableWordWrapping = true;
+            ro.textWrappingMode = TextWrappingModes.Normal;
             float roH = Ui.MeasureTextHeight(readout, 472f, Theme.Caption);
             Ui.Fixed(ro.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(150f, -54f), new Vector2(472f, roH));

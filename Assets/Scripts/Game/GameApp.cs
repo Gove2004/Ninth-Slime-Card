@@ -420,7 +420,7 @@ namespace Slime.Game
 
             var text = Ui.Label("Message", panel.transform, message, Theme.H3,
                 Theme.Paper, TextAlignmentOptions.TopLeft);
-            text.enableWordWrapping = true;
+            text.textWrappingMode = TextWrappingModes.Normal;
             Ui.Fixed(text.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(56f, -84f), new Vector2(740f, 124f));
 

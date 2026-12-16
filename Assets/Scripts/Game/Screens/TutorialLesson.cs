@@ -126,7 +126,7 @@ namespace Slime.Game
 
             caption = Ui.Label("GoveLine", bubble, string.Empty, Theme.H4, Theme.Paper,
                 TextAlignmentOptions.Left);
-            caption.enableWordWrapping = true;
+            caption.textWrappingMode = TextWrappingModes.Normal;
             caption.lineSpacing = 4f;
             Ui.Fixed(caption.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                 new Vector2(126f, 0f), new Vector2(880f, 96f));
