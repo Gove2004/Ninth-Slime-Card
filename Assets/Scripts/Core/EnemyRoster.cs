@@ -13,6 +13,16 @@ namespace Slime.Core
         /// <summary>每章层数（含首领层）。</summary>
         public const int FloorsPerChapter = 12;
 
+        public const string HiddenSlimeNineId = "hidden_slime_nine";
+        public const string HiddenNianId = "hidden_nian";
+        /// <summary>击败异闻首领的额外金币（固定值，不乘难度倍率）。</summary>
+        public const int HiddenBossExtraGold = 40;
+
+        public static bool IsHiddenBoss(string id)
+        {
+            return id == HiddenSlimeNineId || id == HiddenNianId;
+        }
+
         public static readonly string[] ChapterNames =
         {
             "第一章 · 起始之村", "第二章 · 森林与洞窟", "第三章 · 魔王的城堡", "第四章 · 混沌深渊"
@@ -437,7 +447,8 @@ namespace Slime.Core
                 1, 78, "king_slime",
                 Move("王者重压", 10),
                 Move("群史莱姆来袭", 4, hits: 3),
-                Move("王冠威压", intKind: IntentKind.Debuff, status: StatusKind.Weak, stacks: 2, weight: 3)),
+                Move("王冠威压", intKind: IntentKind.Debuff, status: StatusKind.Weak, stacks: 2, weight: 3),
+                Move("王冠爆裂", 14, weight: 5, cooldown: 3, onlyBelowHpPct: 50)),
                 StatusKind.Enrage, 1));
 
             // 第二章 Boss：靠「厚壳 + 回血」拖延，但壳可以被打破。
@@ -452,7 +463,8 @@ namespace Slime.Core
                 Move("万根穿刺", 8, hits: 2),
                 Move("年轮壁垒", intKind: IntentKind.Defend, shield: 10, weight: 4),
                 Move("光合作用", intKind: IntentKind.Heal, heal: 5, weight: 2, cooldown: 3),
-                Move("枯萎之息", intKind: IntentKind.Debuff, status: StatusKind.Weak, stacks: 2, weight: 4)),
+                Move("枯萎之息", intKind: IntentKind.Debuff, status: StatusKind.Weak, stacks: 2, weight: 4),
+                Move("古木咆哮", intKind: IntentKind.Buff, status: StatusKind.Strength, stacks: 2, weight: 4, cooldown: 3, onlyBelowHpPct: 50)),
                 StatusKind.Thorns, 2));
 
             // 龙王原本 8% 胜率，是全表唯一比 Boss 目标线（45%）还低一半的怪。
@@ -474,7 +486,8 @@ namespace Slime.Core
                 Move("龙焰", 8, intKind: IntentKind.AttackDebuff, status: StatusKind.Burn, stacks: 2, weight: 4),
                 Move("爪击", 5, hits: 2, weight: 4),
                 Move("龙鳞", intKind: IntentKind.Defend, shield: 14, weight: 6),
-                Move("龙威", intKind: IntentKind.Buff, status: StatusKind.Strength, stacks: 2, weight: 2, cooldown: 4)),
+                Move("龙威", intKind: IntentKind.Buff, status: StatusKind.Strength, stacks: 2, weight: 2, cooldown: 4),
+                Move("熔金吐息", 6, hits: 2, intKind: IntentKind.AttackDebuff, status: StatusKind.Burn, stacks: 2, weight: 5, cooldown: 2, onlyBelowHpPct: 50)),
                 StatusKind.Enrage, 1));
 
             // 第四章 Boss：靠「规则崩坏」制造失控感，而不是靠白值硬碾。
@@ -487,7 +500,8 @@ namespace Slime.Core
                 Move("混沌冲击", 6, hits: 2),
                 Move("规则崩坏", intKind: IntentKind.Debuff, status: StatusKind.Blind, stacks: 2, weight: 6),
                 Move("虚空吞噬", 10, weight: 3, cooldown: 3),
-                Move("重构", intKind: IntentKind.Heal, heal: 8, weight: 4)),
+                Move("重构", intKind: IntentKind.Heal, heal: 8, weight: 4),
+                Move("彻底失序", 13, weight: 5, cooldown: 2, onlyBelowHpPct: 50)),
                 StatusKind.Enrage, 3));
 
             // ==================== 新春 · 一周年特别版 ====================
@@ -548,6 +562,27 @@ namespace Slime.Core
                 Move("第九张牌", 15, weight: 3, cooldown: 3),
                 Move("王朝余晖", intKind: IntentKind.Debuff, status: StatusKind.Blind, stacks: 2, weight: 4),
                 Move("九世同堂", intKind: IntentKind.Heal, heal: 9, weight: 2, cooldown: 3)),
+                StatusKind.Enrage, 1));
+
+            // ==================== 异闻首领 ====================
+            // 只在满足局内条件时替换对应章节的首领卡，不进普通/精英/无限年池，
+            // 也不在 BossOf / EndlessBossFor 里出现。
+            list.Add(WithStatus(BossOneAction("hidden_slime_nine", "史莱姆九世", "史莱姆",
+                "第二章的异闻：牌组精简到九张以内时现身的九世之影",
+                2, 150, "slime_nine",
+                Move("九连鞭", 3, hits: 3, weight: 6),
+                Move("第九张牌", 11, weight: 3, cooldown: 3),
+                Move("王朝余晖", intKind: IntentKind.Debuff, status: StatusKind.Blind, stacks: 2, weight: 4),
+                Move("九世同堂", intKind: IntentKind.Heal, heal: 7, weight: 2, cooldown: 3)),
+                StatusKind.Strength, 1));
+
+            list.Add(WithStatus(Boss("hidden_nian", "年兽", "魔物",
+                "第三章的异闻：金币攒到一百五以上时被引出来的除夕之兽",
+                3, 150, "nian",
+                Move("爆竹横扫", 6, hits: 2, weight: 7),
+                Move("吞金累积", intKind: IntentKind.Buff, status: StatusKind.Strength, stacks: 2, weight: 3, cooldown: 4),
+                Move("红袍震慑", intKind: IntentKind.Debuff, status: StatusKind.Weak, stacks: 2, weight: 4),
+                Move("除夕狂暴", 12, weight: 5, cooldown: 2, onlyBelowHpPct: 50)),
                 StatusKind.Enrage, 1));
 
             cache = new Dictionary<string, EnemyDef>();

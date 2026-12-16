@@ -120,6 +120,11 @@ namespace Slime.Core
                 if (cells.Length > 13) def.Target = ParseTarget(cells[13]);
                 if (cells.Length > 14) def.Rarity = ParseInt(cells[14], 0);
                 if (cells.Length > 15) def.Flavor = cells[15].Trim();
+                if (cells.Length > 16)
+                {
+                    string ex = cells[16].Trim();
+                    def.Exhaust = ex == "1" || ex == "消耗";
+                }
 
                 def.Ops = EffectScript.Parse(def.Script, def.V1, def.V2, def.V3);
                 db.Add(def);
@@ -136,6 +141,7 @@ namespace Slime.Core
                 case "技能": case "skill": return CardKind.Skill;
                 case "咒文": case "spell": return CardKind.Spell;
                 case "能力": case "power": return CardKind.Power;
+                case "诅咒": case "curse": return CardKind.Curse;
                 default: return CardKind.Attack;
             }
         }
@@ -194,24 +200,99 @@ namespace Slime.Core
     /// <summary>起始牌组与奖励规则。</summary>
     public static class DeckRules
     {
-        /// <summary>
-        /// 初始牌组：5 斩击 + 4 格挡 + 1 火球（10 张）。
-        /// 必须留防御牌——全是攻击牌的话，玩家从第一场战斗起就没有「打还是挡」的选择，
-        /// 格挡机制整章都用不上，后面再给盾牌也建立不起节奏感。
-        /// </summary>
-        public static readonly int[] StarterDeck = { 1, 1, 1, 1, 1, 129, 129, 129, 129, 33 };
-
-        /// <summary>牌组上限，超过后奖励转为「换牌」。</summary>
         public const int DeckCap = 40;
-
         public const int StarterDeckSize = 10;
+        public const int DifficultyEasy = 0;
+        public const int DifficultyNormal = 1;
+        public const int DifficultyHard = 2;
 
-        public static List<CardInstance> BuildStarter(CardDatabase db)
+        public static int ClampDifficulty(int difficulty)
         {
-            var list = new List<CardInstance>();
-            for (int i = 0; i < StarterDeck.Length; i++)
+            return difficulty < DifficultyEasy ? DifficultyEasy
+                : (difficulty > DifficultyHard ? DifficultyHard : difficulty);
+        }
+
+        public static int ClampBan(int ban)
+        {
+            return ban < 0 ? 0 : (ban > 14 ? 14 : ban);
+        }
+
+        /// <summary>该难度下每轮奖励的候选张数：简单 2，普通 3，困难 4。</summary>
+        public static int RewardChoiceCount(int difficulty)
+        {
+            switch (ClampDifficulty(difficulty))
             {
-                var def = db != null ? db.Get(StarterDeck[i]) : null;
+                case DifficultyEasy: return 2;
+                case DifficultyHard: return 4;
+                default: return 3;
+            }
+        }
+
+        /// <summary>该难度下击杀金币的百分比倍率：简单 80，普通 100，困难 130。</summary>
+        public static int GoldPercent(int difficulty)
+        {
+            switch (ClampDifficulty(difficulty))
+            {
+                case DifficultyEasy: return 80;
+                case DifficultyHard: return 130;
+                default: return 100;
+            }
+        }
+
+        /// <summary>冒险 13 套预置流派起手，索引即存档里的 runstarter。</summary>
+        public static readonly int[][] StarterDecks =
+        {
+            // 0 均衡
+            new[] { 1, 1, 1, 1, 1, 129, 129, 129, 129, 33 },
+            // 1 战技
+            new[] { 1, 1, 1, 3, 3, 7, 11, 5, 129, 129 },
+            // 2 剑技
+            new[] { 17, 17, 17, 29, 29, 31, 26, 18, 129, 129 },
+            // 3 炎咒
+            new[] { 33, 33, 33, 36, 36, 42, 43, 40, 129, 129 },
+            // 4 冰咒
+            new[] { 49, 49, 49, 55, 55, 59, 59, 58, 129, 129 },
+            // 5 雷咒
+            new[] { 65, 65, 65, 75, 75, 72, 72, 70, 129, 129 },
+            // 6 光咒
+            new[] { 91, 81, 81, 129, 129, 129, 129, 1, 1, 1 },
+            // 7 暗咒
+            new[] { 144, 144, 144, 97, 97, 105, 106, 129, 129, 1 },
+            // 8 秘术
+            new[] { 123, 123, 121, 129, 129, 129, 129, 1, 1, 1 },
+            // 9 磨砺
+            new[] { 168, 129, 129, 129, 129, 129, 1, 1, 1, 1 },
+            // 10 余烬
+            new[] { 176, 178, 178, 177, 180, 179, 129, 129, 1, 1 },
+            // 11 咒缚
+            new[] { 144, 144, 188, 189, 189, 186, 129, 129, 1, 1 },
+            // 12 唤灵
+            new[] { 195, 196, 129, 129, 129, 1, 1, 1, 1, 1 }
+        };
+
+        public static readonly string[] StarterNames =
+        {
+            "均衡", "战技", "剑技", "炎咒", "冰咒", "雷咒", "光咒",
+            "暗咒", "秘术", "磨砺", "余烬", "咒缚", "唤灵"
+        };
+
+        public static int ClampStarter(int index)
+        {
+            return index < 0 ? 0 : (index >= StarterDecks.Length ? StarterDecks.Length - 1 : index);
+        }
+
+        public static string StarterName(int index)
+        {
+            return StarterNames[ClampStarter(index)];
+        }
+
+        public static List<CardInstance> BuildStarter(CardDatabase db, int starterIndex = 0)
+        {
+            var deck = StarterDecks[ClampStarter(starterIndex)];
+            var list = new List<CardInstance>();
+            for (int i = 0; i < deck.Length; i++)
+            {
+                var def = db != null ? db.Get(deck[i]) : null;
                 if (def != null)
                 {
                     list.Add(CardInstance.Wrap(def));
@@ -220,14 +301,20 @@ namespace Slime.Core
 
             if (list.Count == 0 && db != null)
             {
-                for (int i = 0; i < db.All.Count && list.Count < 10; i++)
+                for (int i = 0; i < db.All.Count && list.Count < StarterDeckSize; i++)
                 {
-                    list.Add(CardInstance.Wrap(db.All[i]));
+                    if (db.All[i].Kind != CardKind.Curse)
+                    {
+                        list.Add(CardInstance.Wrap(db.All[i]));
+                    }
                 }
             }
 
             return list;
         }
+
+        /// <summary>初始牌组（默认均衡套）。</summary>
+        public static readonly int[] StarterDeck = StarterDecks[0];
 
         /// <summary>
         /// 无限年起手「新春构筑」：开门炮（灼烧核心）+ 饺子护盾（盾奶）领衔，
@@ -247,78 +334,275 @@ namespace Slime.Core
                 }
             }
 
-            // 表异常时退回普通起手，保证模式永远可玩
+            // 表异常时退回均衡起手，保证模式永远可玩
             if (list.Count < EndlessStarterDeck.Length && db != null)
             {
                 list.Clear();
-                list.AddRange(BuildStarter(db));
+                list.AddRange(BuildStarter(db, 0));
             }
 
             return list;
         }
 
-        /// <summary>
-        /// 奖励池：按章节开放稀有度，避免前期就拿到终结牌。
-        /// 自由混池——不按职业筛，只按稀有度与系列分布。
-        ///
-        /// 注意：这里曾经用 <c>def.Kind != CardKind.Power</c> 把能力牌整批排除，
-        /// 结果 15 张能力牌虽然实现了每回合生效，玩家却永远抽不到——
-        /// 稀有度门槛（能力牌全是 1~2 稀有）本身已经足够限制出场时机，
-        /// 再按种类排除只会让一整个卡牌类别变成死内容。
-        /// </summary>
-        public static List<CardDef> RewardPool(CardDatabase db, int chapter, bool elite)
+        /// <summary>该卡是否属于可获取池（排除诅咒与禁选系列）。</summary>
+        public static bool Usable(CardDef def, int ban)
         {
-            int maxRarity = elite ? 2 : Math.Min(2, Math.Max(0, chapter - 1));
-            var pool = new List<CardDef>();
-            for (int i = 0; i < db.All.Count; i++)
+            if (def == null || def.Kind == CardKind.Curse)
             {
-                var def = db.All[i];
-                if (def.Rarity <= maxRarity)
-                {
-                    pool.Add(def);
-                }
+                return false;
             }
 
+            if (ban <= 0)
+            {
+                return true;
+            }
+
+            return (int)def.Series != ban;
+        }
+
+        /// <summary>
+        /// 奖励池：按「章节 × 战斗类型 × 难度」限制最高品质（0 白 .. 4 金）。
+        /// 封顶 = min(4, 章节+1)；精英 +1 档，困难 +1 档，普通/简单不额外降品质。
+        /// </summary>
+        public static List<CardDef> RewardPool(CardDatabase db, int chapter, bool elite,
+            int difficulty = DifficultyNormal, int ban = 0)
+        {
+            int ch = Math.Max(1, chapter);
+            int cap = Math.Min(4, ch + 1);
+            int qualityBonus = (elite ? 1 : 0) + (difficulty == DifficultyHard ? 1 : 0);
+            int maxRarity = Math.Min(cap, ch + qualityBonus);
+
+            var pool = FilterPool(db, ban, maxRarity);
             if (pool.Count == 0)
             {
-                pool.AddRange(db.All);
+                pool = FilterPool(db, ban, 4);
             }
 
             return pool;
         }
 
         /// <summary>
-        /// 无限年的奖励池。稀有度按全局层数开放（约每 8 层一档），
-        /// 新春系列每档提前解锁——这是模式给新春系列的主场待遇。
+        /// 无限年的奖励池。按全局层数每 8 层开一档：0–7 白、8–15 绿、16–23 蓝、
+        /// 24–31 紫、32+ 金；精英 +1 档、困难再 +1 档；新春系列每档提前解锁。
         /// </summary>
-        public static List<CardDef> EndlessRewardPool(CardDatabase db, int floor, bool elite)
+        public static List<CardDef> EndlessRewardPool(CardDatabase db, int floor, bool elite,
+            int difficulty = DifficultyNormal, int ban = 0)
         {
-            int band = floor / 8;                       // 0..：层数越深稀有度越开
-            int maxRarity = elite ? 2 : Math.Min(2, band);
-            if (elite && band >= 1)
-            {
-                maxRarity = 2;
-            }
+            int band = Math.Max(0, floor) / 8;
+            int normalMax = Math.Min(4, band + (difficulty == DifficultyHard ? 1 : 0));
+            int maxRarity = Math.Min(4, normalMax + (elite ? 1 : 0));
+            int springGate = Math.Min(4, band + 1 + (difficulty == DifficultyHard ? 1 : 0));
 
             var pool = new List<CardDef>();
-            for (int i = 0; i < db.All.Count; i++)
+            if (db != null)
             {
-                var def = db.All[i];
-                bool spring = def.Series == CardSeries.Spring;
-                // 新春卡普通战即可出场（稀有 1 从第 1 段起、稀有 2 从第 2 段起）
-                int gate = spring ? Math.Min(2, band + 1) : maxRarity;
-                if (def.Rarity <= gate)
+                for (int i = 0; i < db.All.Count; i++)
                 {
-                    pool.Add(def);
+                    var def = db.All[i];
+                    if (!Usable(def, ban))
+                    {
+                        continue;
+                    }
+
+                    int gate = def.Series == CardSeries.Spring ? springGate : maxRarity;
+                    if (def.Rarity <= gate)
+                    {
+                        pool.Add(def);
+                    }
                 }
             }
 
             if (pool.Count == 0)
             {
-                pool.AddRange(db.All);
+                pool = FilterPool(db, ban, 4);
             }
 
             return pool;
+        }
+
+        /// <summary>商店进货池：本章上限 = min(4, 章节 + 1)。</summary>
+        public static List<CardDef> ShopPool(CardDatabase db, int chapter, int ban = 0)
+        {
+            int ch = Math.Max(1, chapter);
+            int maxRarity = Math.Min(4, ch + 1);
+            var pool = FilterPool(db, ban, maxRarity);
+            if (pool.Count == 0)
+            {
+                pool = FilterPool(db, ban, 4);
+            }
+
+            return pool;
+        }
+
+        /// <summary>
+        /// 宝箱 / 事件给牌池：本章蓝以上（2 ≤ rarity ≤ min(4, chapter+1)），
+        /// 遵守禁选；池空时回退到全部可用牌。
+        /// </summary>
+        public static List<CardDef> TreasurePool(CardDatabase db, int chapter, int ban = 0)
+        {
+            int ch = Math.Max(1, chapter);
+            int maxRarity = Math.Min(4, ch + 1);
+            var pool = new List<CardDef>();
+            if (db != null)
+            {
+                for (int i = 0; i < db.All.Count; i++)
+                {
+                    var def = db.All[i];
+                    if (Usable(def, ban) && def.Rarity >= 2 && def.Rarity <= maxRarity)
+                    {
+                        pool.Add(def);
+                    }
+                }
+            }
+
+            if (pool.Count == 0)
+            {
+                pool = FilterPool(db, ban, 4);
+            }
+
+            return pool;
+        }
+
+        private static List<CardDef> FilterPool(CardDatabase db, int ban, int maxRarity)
+        {
+            var pool = new List<CardDef>();
+            if (db == null)
+            {
+                return pool;
+            }
+
+            for (int i = 0; i < db.All.Count; i++)
+            {
+                var def = db.All[i];
+                if (Usable(def, ban) && def.Rarity <= maxRarity)
+                {
+                    pool.Add(def);
+                }
+            }
+
+            return pool;
+        }
+
+        /// <summary>商店售价：白 52 / 绿 88 / 蓝 130 / 紫 190 / 金 280，再加 (章节-1)×18。</summary>
+        public static int PriceOf(int rarity, int chapter)
+        {
+            int basePrice;
+            switch (rarity)
+            {
+                case 4: basePrice = 280; break;
+                case 3: basePrice = 190; break;
+                case 2: basePrice = 130; break;
+                case 1: basePrice = 88; break;
+                default: basePrice = 52; break;
+            }
+
+            return basePrice + (Math.Max(1, chapter) - 1) * 18;
+        }
+
+        /// <summary>商店功能位系列：秘术 / 炎咒 / 光咒 / 暗咒。</summary>
+        public static readonly CardSeries[] FunctionalSeries =
+        {
+            CardSeries.Arcane, CardSeries.Fire, CardSeries.Light, CardSeries.Dark
+        };
+
+        /// <summary>
+        /// 商店货架：前 3 格从本章商店池随机分散（同系列尽量只出现一张），
+        /// 第 4 格固定为功能位，只从 <see cref="FunctionalSeries"/> 抽 1 张。
+        /// 四格都遵守禁选、互不重复；功能位候选耗尽时退回普通商店池。
+        /// </summary>
+        public static List<CardDef> RollShop(CardDatabase db, int chapter, int seed, int ban = 0)
+        {
+            var offers = new List<CardDef>();
+            if (db == null)
+            {
+                return offers;
+            }
+
+            var pool = ShopPool(db, chapter, ban);
+            if (pool.Count == 0)
+            {
+                return offers;
+            }
+
+            var rng = new DeterministicRng(seed);
+            var bag = new List<CardDef>(pool);
+            rng.Shuffle(bag);
+
+            for (int i = 0; i < bag.Count && offers.Count < 3; i++)
+            {
+                bool sameSeries = false;
+                for (int k = 0; k < offers.Count; k++)
+                {
+                    if (offers[k].Series == bag[i].Series)
+                    {
+                        sameSeries = true;
+                        break;
+                    }
+                }
+
+                if (!sameSeries)
+                {
+                    offers.Add(bag[i]);
+                }
+            }
+
+            for (int i = 0; i < bag.Count && offers.Count < 3; i++)
+            {
+                if (!ContainsOffer(offers, bag[i]))
+                {
+                    offers.Add(bag[i]);
+                }
+            }
+
+            var functional = new List<CardDef>();
+            for (int i = 0; i < bag.Count; i++)
+            {
+                var def = bag[i];
+                if (ContainsOffer(offers, def))
+                {
+                    continue;
+                }
+
+                for (int k = 0; k < FunctionalSeries.Length; k++)
+                {
+                    if (def.Series == FunctionalSeries[k])
+                    {
+                        functional.Add(def);
+                        break;
+                    }
+                }
+            }
+
+            if (functional.Count == 0)
+            {
+                for (int i = 0; i < bag.Count; i++)
+                {
+                    if (!ContainsOffer(offers, bag[i]))
+                    {
+                        functional.Add(bag[i]);
+                    }
+                }
+            }
+
+            if (functional.Count > 0)
+            {
+                offers.Add(functional[rng.Range(0, functional.Count)]);
+            }
+
+            return offers;
+        }
+
+        private static bool ContainsOffer(List<CardDef> offers, CardDef def)
+        {
+            for (int i = 0; i < offers.Count; i++)
+            {
+                if (offers[i].Id == def.Id)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 

@@ -23,6 +23,32 @@ namespace Slime.Core
         /// <summary>被消耗：打出后进消耗堆而非弃牌堆，本场不再回来。</summary>
         public bool Exhaust;
 
+        /// <summary>
+        /// 本局内随这张牌实例累积的成长值。只加在数值1上，战斗结束按 Uid 回写牌组。
+        /// </summary>
+        public int Growth;
+
+        public const int GrowthCap = 30;
+
+        /// <summary>牌组实例与战斗内克隆共用的身份，用来把成长值同步回牌组。</summary>
+        public int Uid { get; private set; }
+
+        private static int uidSeed;
+
+        public static int NextUid()
+        {
+            unchecked
+            {
+                uidSeed++;
+                if (uidSeed <= 0)
+                {
+                    uidSeed = 1;
+                }
+
+                return uidSeed;
+            }
+        }
+
         public int Cost
         {
             get
@@ -39,23 +65,26 @@ namespace Slime.Core
 
         public string Name { get { return Def.Name; } }
 
-        /// <summary>结算用的实际数值（已含升级）。</summary>
-        public int Value1 { get { return Def.V1 + Def.UpV1 * Level; } }
+        /// <summary>结算用的实际数值（含升级与成长）。</summary>
+        public int Value1 { get { return Def.V1 + Def.UpV1 * Level + Growth; } }
         public int Value2 { get { return Def.V2 + Def.UpV2 * Level; } }
         public int Value3 { get { return Def.V3 + Def.UpV3 * Level; } }
 
         public bool IsUpgraded { get { return Level > 0; } }
 
-        public string DisplayText { get { return Def.Text(Level); } }
+        public string DisplayText { get { return Def.TextWith(Cost, Value1, Value2, Value3); } }
 
         public static CardInstance Wrap(CardDef def)
         {
-            return new CardInstance { Def = def };
+            return new CardInstance { Def = def, Uid = NextUid() };
         }
 
         public CardInstance Clone()
         {
-            return new CardInstance { Def = Def, Level = Level, Exhaust = Exhaust };
+            return new CardInstance
+            {
+                Def = Def, Level = Level, Exhaust = Exhaust, Growth = Growth, Uid = Uid
+            };
         }
     }
 
@@ -78,6 +107,9 @@ namespace Slime.Core
         /// 需要在回合中途反复触发的牌 —— PerTurn 只在回合开始跑一次，表达不了。
         /// </summary>
         public List<EffectOp> OnPlay = new List<EffectOp>();
+
+        /// <summary>每累计消耗 1 张牌触发的效果（<c>onexhaust:*</c>，仅能力牌持有）。</summary>
+        public List<EffectOp> OnExhaust = new List<EffectOp>();
 
         /// <summary>
         /// true 表示这个 onplay 效果只在本回合有效（技能牌打出的临时效果），

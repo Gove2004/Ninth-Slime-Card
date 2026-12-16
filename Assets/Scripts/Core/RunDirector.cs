@@ -75,6 +75,8 @@ namespace Slime.Core
         public EnemyDef LastEnemy;
         public bool LastWasElite;
         public bool LastWasBoss;
+        /// <summary>刚打的这一场是异闻首领（史莱姆九世 / 年兽）。</summary>
+        public bool LastWasHiddenBoss;
         public bool RunJustEnded;
         /// <summary>刚结束的一局是不是无限年。结算会把 RunMode 清零，界面展示只能从这里读。</summary>
         public bool LastRunWasEndless;
@@ -92,6 +94,30 @@ namespace Slime.Core
         // ---------------------------------------------------------- 进度
 
         public int DeckCount { get { return Deck.Count; } }
+
+        /// <summary>当前局难度（0 简单 / 1 普通 / 2 困难）。</summary>
+        public int Difficulty { get { return DeckRules.ClampDifficulty(Meta.RunDifficulty); } }
+
+        /// <summary>当前局禁选系列：0 = 不禁，否则为 CardSeries 枚举值。</summary>
+        public int Ban { get { return DeckRules.ClampBan(Meta.RunBan); } }
+
+        /// <summary>当前局冒险起手套索引（无限年忽略）。</summary>
+        public int StarterIndex { get { return DeckRules.ClampStarter(Meta.RunStarter); } }
+
+        /// <summary>本局每轮奖励的候选张数（随难度 2 / 3 / 4）。</summary>
+        public int RewardChoiceCount { get { return DeckRules.RewardChoiceCount(Difficulty); } }
+
+        /// <summary>
+        /// 开局前设定难度 / 起手 / 禁选。难度同时写入上次偏好（跨局保留），
+        /// 起手与禁选跟随本局存档、阵亡或放弃时清回默认。
+        /// </summary>
+        public void SetLoadout(int difficulty, int starter, int ban)
+        {
+            Meta.DifficultyPref = DeckRules.ClampDifficulty(difficulty);
+            Meta.RunDifficulty = Meta.DifficultyPref;
+            Meta.RunStarter = DeckRules.ClampStarter(starter);
+            Meta.RunBan = DeckRules.ClampBan(ban);
+        }
 
         public bool AtDeckCap { get { return Deck.Count >= DeckRules.DeckCap; } }
 
@@ -127,11 +153,15 @@ namespace Slime.Core
         public void StartNewRun(bool endless)
         {
             Meta.RunMode = endless ? 1 : 0;
+            Meta.RunDifficulty = DeckRules.ClampDifficulty(Meta.DifficultyPref);
+            Meta.RunBan = DeckRules.ClampBan(Meta.RunBan);
+            Meta.RunStarter = DeckRules.ClampStarter(Meta.RunStarter);
             Chapter = endless ? EnemyRoster.TotalChapters : 1;
             Gold = 0;
             GoldEarned = 0;
             Phase = RunPhase.Chapter;
             RunJustEnded = false;
+            LastWasHiddenBoss = false;
             Floor = 0;
 
             Deck.Clear();
@@ -141,7 +171,7 @@ namespace Slime.Core
             }
             else
             {
-                Deck.AddRange(DeckRules.BuildStarter(Cards));
+                Deck.AddRange(DeckRules.BuildStarter(Cards, Meta.RunStarter));
             }
 
             HpMax = EnemyRoster.PlayerHpForChapter(Chapter);
@@ -197,6 +227,11 @@ namespace Slime.Core
                             card.Level = Math.Max(0, Meta.RunDeckLevels[i]);
                         }
 
+                        if (i < Meta.RunDeckGrowth.Count)
+                        {
+                            card.Growth = Math.Max(0, Math.Min(CardInstance.GrowthCap, Meta.RunDeckGrowth[i]));
+                        }
+
                         Deck.Add(card);
                     }
                 }
@@ -228,7 +263,8 @@ namespace Slime.Core
         private void DealHand()
         {
             Hand.Clear();
-            Hand.AddRange(ChapterCardDealer.Deal(Chapter, Floor, CardSeed, Endless));
+            Hand.AddRange(ChapterCardDealer.Deal(Chapter, Floor, CardSeed, Endless,
+                Difficulty, Gold, Deck.Count));
             ActiveSlot = -1;
             ActiveSeed = 0;
             ActiveKind = NodeKind.Battle;
@@ -245,10 +281,12 @@ namespace Slime.Core
             Meta.RunCardSeed = CardSeed;
             Meta.RunDeck.Clear();
             Meta.RunDeckLevels.Clear();
+            Meta.RunDeckGrowth.Clear();
             for (int i = 0; i < Deck.Count; i++)
             {
                 Meta.RunDeck.Add(Deck[i].Def.Id);
                 Meta.RunDeckLevels.Add(Deck[i].Level);
+                Meta.RunDeckGrowth.Add(Deck[i].Growth);
             }
         }
 
@@ -337,13 +375,13 @@ namespace Slime.Core
                 }
 
                 EnemyDef basis;
-                if (boss)
-                {
-                    basis = Endless ? EnemyRoster.EndlessBossFor(Floor) : EnemyRoster.BossOf(Chapter);
-                }
-                else if (enemyId != null)
+                if (!string.IsNullOrEmpty(enemyId))
                 {
                     basis = EnemyRoster.Get(enemyId);
+                }
+                else if (boss)
+                {
+                    basis = Endless ? EnemyRoster.EndlessBossFor(Floor) : EnemyRoster.BossOf(Chapter);
                 }
                 else
                 {
@@ -366,7 +404,15 @@ namespace Slime.Core
             EnemyDef baseDef;
             if (boss)
             {
-                baseDef = Endless ? EnemyRoster.EndlessBossFor(Floor) : EnemyRoster.BossOf(Chapter);
+                // 首领卡自带 EnemyId：常规首领或满足异闻条件换上的隐藏首领。
+                if (!string.IsNullOrEmpty(ActiveEnemyId))
+                {
+                    baseDef = EnemyRoster.Get(ActiveEnemyId);
+                }
+                else
+                {
+                    baseDef = Endless ? EnemyRoster.EndlessBossFor(Floor) : EnemyRoster.BossOf(Chapter);
+                }
             }
             else if (!string.IsNullOrEmpty(ActiveEnemyId))
             {
@@ -404,7 +450,8 @@ namespace Slime.Core
                 IsElite = elite,
                 IsBoss = template.IsBoss,
                 ActionsPerTurn = template.ActionsPerTurn,
-                Hp = EnemyRoster.ScaleHp(template.Hp, chapter, floor, elite),
+                // 难度倍率叠在章节/层数缩放之后（超时/精英缩放先算完）。
+                Hp = ApplyDifficultyHp(EnemyRoster.ScaleHp(template.Hp, chapter, floor, elite)),
                 PlayerHp = HpMax
             };
 
@@ -420,7 +467,9 @@ namespace Slime.Core
                 {
                     Label = m.Label,
                     Kind = m.Kind,
-                    Damage = m.Damage > 0 ? EnemyRoster.ScaleDamage(m.Damage, chapter, floor, elite) : 0,
+                    Damage = m.Damage > 0
+                        ? ApplyDifficultyDamage(EnemyRoster.ScaleDamage(m.Damage, chapter, floor, elite))
+                        : 0,
                     Hits = m.Hits,
                     Shield = m.Shield > 0 ? m.Shield + (chapter - 1) * 3 : 0,
                     Heal = m.Heal > 0 ? m.Heal + (chapter - 1) * 2 : 0,
@@ -435,12 +484,45 @@ namespace Slime.Core
             return scaled;
         }
 
+        private int ApplyDifficultyHp(int hp)
+        {
+            int d = Difficulty;
+            if (d == DeckRules.DifficultyEasy)
+            {
+                return Math.Max(1, hp * 85 / 100);
+            }
+
+            if (d == DeckRules.DifficultyHard)
+            {
+                return Math.Max(1, hp * 125 / 100);
+            }
+
+            return Math.Max(1, hp);
+        }
+
+        private int ApplyDifficultyDamage(int dmg)
+        {
+            int d = Difficulty;
+            if (d == DeckRules.DifficultyEasy)
+            {
+                return Math.Max(1, dmg * 85 / 100);
+            }
+
+            if (d == DeckRules.DifficultyHard)
+            {
+                return Math.Max(1, dmg * 115 / 100);
+            }
+
+            return Math.Max(1, dmg);
+        }
+
         public BattleSession CreateBattle(int seed)
         {
             var enemy = BuildEnemy();
             LastEnemy = enemy;
             LastWasElite = ActiveKind == NodeKind.Elite;
             LastWasBoss = ActiveKind == NodeKind.Boss;
+            LastWasHiddenBoss = enemy != null && EnemyRoster.IsHiddenBoss(enemy.Id);
 
             var rules = BattleRules.Default();
             // 能量随章节成长。敌人血量逐章抬升，玩家如果始终只有 3 点能量，
@@ -480,11 +562,20 @@ namespace Slime.Core
         public int SettleVictory(BattleSession session)
         {
             CapturePlayerHp(session);
+            CaptureGrowth(session);
 
             var facts = BattleFacts.Capture(session, Hp);
             Meta.Wins++;
 
-            int gold = LastWasBoss ? 80 : LastWasElite ? 45 : 20 + Floor * 2;
+            int baseGold = LastWasBoss ? 80 : LastWasElite ? 45 : 20 + Floor * 2;
+            int gold = Math.Max(1, baseGold * DeckRules.GoldPercent(Difficulty) / 100);
+            if (LastWasHiddenBoss)
+            {
+                // 异闻首领额外奖励是固定值，不再乘难度倍率。
+                gold += EnemyRoster.HiddenBossExtraGold;
+                Meta.Flags.Add("hidden_boss");
+            }
+
             Gold += gold;
             GoldEarned += gold;
 
@@ -528,7 +619,14 @@ namespace Slime.Core
                     RunJustEnded = true;
                     Meta.Flags.Add("run_cleared");
                     Meta.Flags.Add("clear_hell");
+                    if (Ban > 0)
+                    {
+                        Meta.Flags.Add("ban_clear");
+                    }
+
                     Meta.RunsCleared++;
+                    // 通关即一局结束：成长清零，下一局从头开始。
+                    ClearDeckGrowth();
                 }
                 else
                 {
@@ -564,6 +662,7 @@ namespace Slime.Core
             Accumulate(facts);
 
             // 无限年阵亡也要记层数：死在第 9 层就是到达过第 9 层。
+            // （阵亡后 ClearRun 会清掉成长与起手/禁选，无需另行回写。）
             if (Endless)
             {
                 int reached = Floor + 1;
@@ -665,16 +764,76 @@ namespace Slime.Core
             {
                 Meta.Flags.Add("endless_30");
             }
+
+            if (facts.Victory && Difficulty == DeckRules.DifficultyHard)
+            {
+                Meta.Flags.Add("win_diff_hard");
+            }
+        }
+
+        /// <summary>
+        /// 把战斗中存活实例的成长值按 Uid 回写牌组。战斗中生成的牌没有对应 Uid，
+        /// 不会污染牌组；阵亡/放弃时 ClearRun 会把成长整段清掉。
+        /// </summary>
+        private void CaptureGrowth(BattleSession session)
+        {
+            if (session == null || session.Player == null)
+            {
+                return;
+            }
+
+            var growth = new Dictionary<int, int>();
+            CollectGrowth(session.Player.DrawPile, growth);
+            CollectGrowth(session.Player.Hand, growth);
+            CollectGrowth(session.Player.DiscardPile, growth);
+            CollectGrowth(session.Player.ExhaustPile, growth);
+            for (int i = 0; i < session.Player.Powers.Count; i++)
+            {
+                var src = session.Player.Powers[i].Src;
+                if (src != null && src.Uid != 0)
+                {
+                    growth[src.Uid] = src.Growth;
+                }
+            }
+
+            for (int i = 0; i < Deck.Count; i++)
+            {
+                int value;
+                if (growth.TryGetValue(Deck[i].Uid, out value))
+                {
+                    Deck[i].Growth = Math.Max(0, Math.Min(CardInstance.GrowthCap, value));
+                }
+            }
+        }
+
+        private static void CollectGrowth(List<CardInstance> pile, Dictionary<int, int> map)
+        {
+            for (int i = 0; i < pile.Count; i++)
+            {
+                var card = pile[i];
+                if (card != null && card.Uid != 0)
+                {
+                    map[card.Uid] = card.Growth;
+                }
+            }
+        }
+
+        private void ClearDeckGrowth()
+        {
+            for (int i = 0; i < Deck.Count; i++)
+            {
+                Deck[i].Growth = 0;
+            }
         }
 
         // ---------------------------------------------------------- 奖励
 
-        /// <summary>战斗奖励：普通战 3 选 1，精英战 4 选 1。</summary>
+        /// <summary>战斗奖励：按难度 2 / 3 / 4 选 1，品质与禁选规则由卡池决定。</summary>
         public List<CardDef> BuildRewardChoices(int count)
         {
             var pool = Endless
-                ? DeckRules.EndlessRewardPool(Cards, Floor, LastWasElite)
-                : DeckRules.RewardPool(Cards, Chapter, LastWasElite);
+                ? DeckRules.EndlessRewardPool(Cards, Floor, LastWasElite, Difficulty, Ban)
+                : DeckRules.RewardPool(Cards, Chapter, LastWasElite, Difficulty, Ban);
             var result = new List<CardDef>();
             if (pool.Count == 0)
             {
@@ -756,23 +915,10 @@ namespace Slime.Core
             return result;
         }
 
-        /// <summary>宝箱：直接给一张稀有度更高的牌。</summary>
+        /// <summary>宝箱 / 事件给牌：本章蓝以上，遵守禁选。</summary>
         public CardDef RollTreasureCard()
         {
-            var pool = new List<CardDef>();
-            for (int i = 0; i < Cards.All.Count; i++)
-            {
-                if (Cards.All[i].Rarity >= 1)
-                {
-                    pool.Add(Cards.All[i]);
-                }
-            }
-
-            if (pool.Count == 0)
-            {
-                pool.AddRange(Cards.All);
-            }
-
+            var pool = DeckRules.TreasurePool(Cards, Chapter, Ban);
             return pool.Count == 0 ? null : pool[rng.Range(0, pool.Count)];
         }
 

@@ -137,6 +137,22 @@ namespace Slime.Core
 
         private readonly HashSet<StatusKind> enemyDebuffsApplied = new HashSet<StatusKind>();
 
+        /// <summary>本场玩家主动消耗的牌数：消耗列、exhaust_hand、curse_exhaust 三处计入。</summary>
+        public int ConsumedTotal { get; private set; }
+
+        /// <summary>召唤位当前的召唤物（同一时间只有 1 个，不进存档）。</summary>
+        public SummonUnit Summon { get; private set; }
+
+        private int summonAtkBonus;
+
+        public int SummonAttackBonus { get { return summonAtkBonus; } }
+
+        /// <summary>当前召唤物的攻击（含 summon_atk 加成）。</summary>
+        public int SummonAttack
+        {
+            get { return Summon != null && Summon.Def != null ? Summon.Def.Attack + summonAtkBonus : 0; }
+        }
+
         public BattleSession(CardDatabase database, EnemyDef enemy, IEnumerable<CardInstance> deck, int seed, BattleRules battleRules = null)
         {
             db = database ?? CardDatabase.CreateFallback();
@@ -268,7 +284,8 @@ namespace Slime.Core
 
         public bool CanPlay(CardInstance card)
         {
-            return card != null && Phase == BattlePhase.PlayerTurn && card.Cost <= Player.Energy;
+            return card != null && card.Def.Kind != CardKind.Curse
+                && Phase == BattlePhase.PlayerTurn && card.Cost <= Player.Energy;
         }
 
         public bool PlayCard(int handIndex)
@@ -320,27 +337,45 @@ namespace Slime.Core
 
             Emit(EventKind.Play, def.Name, card.Cost, !self.IsPlayer);
 
-            // 能力牌拆成两半：带 turn: 前缀的 op 登记下来每回合重放，
-            // 其余（加力量、加护盾这类一次性效果）照常当场结算。
+            // 结算按实例当前数值解析：[数值1..3] 含升级与成长，模板 Ops 只用于图鉴分类。
+            var runtimeOps = EffectScript.Parse(def.Script, card.Value1, card.Value2, card.Value3);
             var instantOps = new List<EffectOp>();
             var perTurnOps = new List<EffectOp>();
             var onPlayOps = new List<EffectOp>();
-            SplitOps(def.Ops, instantOps, perTurnOps, onPlayOps);
+            SplitOps(runtimeOps, instantOps, perTurnOps, onPlayOps);
 
-            if (perTurnOps.Count > 0)
+            var onExhaustOps = new List<EffectOp>();
+            for (int i = 0; i < runtimeOps.Count; i++)
             {
-                self.Powers.Add(new PowerRuntime { Def = def, Src = card, PerTurn = perTurnOps });
+                var op = runtimeOps[i];
+                if (op != null && op.Kind == "onexhaust" && op.Sub != null)
+                {
+                    onExhaustOps.Add(op.Sub);
+                }
             }
 
-            if (onPlayOps.Count > 0)
+            // 能力牌拆成两半：带 turn: 前缀的 op 登记下来每回合重放，
+            // 其余（加力量、加护盾这类一次性效果）照常当场结算。
+            if (perTurnOps.Count > 0 || onPlayOps.Count > 0 || onExhaustOps.Count > 0)
             {
-                self.Powers.Add(new PowerRuntime
+                var runtime = new PowerRuntime { Def = def, Src = card };
+                if (perTurnOps.Count > 0)
                 {
-                    Def = def,
-                    Src = card,
-                    OnPlay = onPlayOps,
-                    ExpireEndOfTurn = def.Kind != CardKind.Power
-                });
+                    runtime.PerTurn = perTurnOps;
+                }
+
+                if (onPlayOps.Count > 0)
+                {
+                    runtime.OnPlay = onPlayOps;
+                    runtime.ExpireEndOfTurn = def.Kind != CardKind.Power;
+                }
+
+                if (onExhaustOps.Count > 0)
+                {
+                    runtime.OnExhaust = onExhaustOps;
+                }
+
+                self.Powers.Add(runtime);
             }
 
             ResolveOps(self, foe, instantOps, card);
@@ -349,16 +384,100 @@ namespace Slime.Core
             // 动作本身就是「打出一张牌」，不触发的话第一张永远白给。
             TickOnPlay(self, foe);
 
-            // 能力牌（Power）打出后整场生效，不进弃牌堆
-            bool exhaust = card.Exhaust || def.Exhaust || def.Kind == CardKind.Power;
-            if (exhaust)
+            // 结算顺序：消耗列 → 成长 → 能力牌（自动消耗但不计入消耗数）。
+            if (def.Kind == CardKind.Power)
             {
                 self.ExhaustPile.Add(card);
+            }
+            else if (card.Exhaust || def.Exhaust)
+            {
+                self.ExhaustPile.Add(card);
+                if (self.IsPlayer)
+                {
+                    ConsumeOne(foe);
+                }
             }
             else
             {
                 self.DiscardPile.Add(card);
             }
+
+            int grow = GrowAmount(instantOps);
+            if (grow > 0)
+            {
+                card.Growth = Math.Min(CardInstance.GrowthCap, card.Growth + grow);
+            }
+        }
+
+        /// <summary>主动消耗 1 张牌：累计消耗数 +1，并依次触发场上所有 onexhaust 效果。</summary>
+        private void ConsumeOne(BattleUnit foe)
+        {
+            ConsumedTotal++;
+            TriggerOnexhaust(Player, foe);
+        }
+
+        private void TriggerOnexhaust(BattleUnit unit, BattleUnit foe)
+        {
+            if (unit == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < unit.Powers.Count; i++)
+            {
+                var power = unit.Powers[i];
+                if (power.OnExhaust == null)
+                {
+                    continue;
+                }
+
+                for (int j = 0; j < power.OnExhaust.Count; j++)
+                {
+                    if (Phase == BattlePhase.Ended)
+                    {
+                        return;
+                    }
+
+                    var sub = power.OnExhaust[j];
+                    if (sub != null)
+                    {
+                        Exec(unit, foe, sub, power.Src);
+                    }
+                }
+            }
+        }
+
+        private static int GrowAmount(List<EffectOp> ops)
+        {
+            int total = 0;
+            if (ops == null)
+            {
+                return 0;
+            }
+
+            for (int i = 0; i < ops.Count; i++)
+            {
+                if (ops[i] != null && ops[i].Kind == "grow")
+                {
+                    total += ops[i].A;
+                }
+            }
+
+            return total;
+        }
+
+        private static int CountCurses(List<CardInstance> hand)
+        {
+            int count = 0;
+            for (int i = 0; i < hand.Count; i++)
+            {
+                if (hand[i] != null && hand[i].Def.Kind == CardKind.Curse)
+                {
+                    count++;
+                }
+            }
+
+            return count;
         }
 
         public void EndPlayerTurn()
@@ -372,6 +491,19 @@ namespace Slime.Core
             if (thisTurn > BestTurnDamage)
             {
                 BestTurnDamage = thisTurn;
+            }
+
+            // 回合结束仍在手牌的诅咒牌：每张失去 1 点生命。
+            // 先于裁牌与弃牌结算，超出手牌上限的诅咒同样会反噬；玩家先死即判负。
+            int curses = CountCurses(Player.Hand);
+            if (curses > 0)
+            {
+                Emit(EventKind.Debuff, "诅咒反噬 -" + curses, curses, false);
+                LoseHp(Player, curses);
+                if (CheckEnd())
+                {
+                    return;
+                }
             }
 
             // 回合结束**保留手牌**，只把超出的部分裁掉。
@@ -389,7 +521,83 @@ namespace Slime.Core
                 return;
             }
 
+            // 玩家回合结束、敌方行动前：召唤物自动攻击一次。
+            SummonAutoAttack();
+            if (CheckEnd())
+            {
+                return;
+            }
+
             Phase = BattlePhase.EnemyTurn;
+        }
+
+        /// <summary>召唤物自动攻击：固定伤害（无视护盾、不吃增减伤、不触发荆棘），可致死。</summary>
+        private void SummonAutoAttack()
+        {
+            if (Summon == null || Summon.Def == null)
+            {
+                return;
+            }
+
+            int attack = Summon.Def.Attack + summonAtkBonus;
+            if (attack > 0)
+            {
+                Emit(EventKind.Payoff, Summon.Def.Name + " 攻击 " + attack, attack, true);
+                LoseHp(Enemy, attack);
+            }
+
+            if (Summon != null && Summon.Def.BurnsOnHit && !Enemy.IsDead)
+            {
+                ApplyStatus(Player, Enemy, StatusKind.Burn, 1);
+            }
+        }
+
+        private void SummonCreature(SummonDef def)
+        {
+            if (def == null)
+            {
+                return;
+            }
+
+            bool replaced = Summon != null;
+            Summon = new SummonUnit { Def = def, Hp = def.Hp, HpMax = def.Hp };
+            Emit(EventKind.Status,
+                (replaced ? "替换召唤：" : "召唤：") + def.Name,
+                def.Hp, false);
+        }
+
+        /// <summary>
+        /// 敌方的一段攻击结算。召唤物在场时整段打在召唤物身上，溢出伤害丢弃；
+        /// 召唤物倒下后，后续段数才会打向玩家。
+        /// </summary>
+        private void StrikePlayerWithSummonGuard(int segmentDamage)
+        {
+            if (Summon != null)
+            {
+                int dmg = segmentDamage;
+                if (Enemy.HasStatus(StatusKind.Weak))
+                {
+                    dmg = dmg * 3 / 4;
+                }
+
+                if (dmg < 1)
+                {
+                    dmg = 1;
+                }
+
+                int taken = Math.Min(Summon.Hp, dmg);
+                Summon.Hp -= dmg;
+                Emit(EventKind.Damage, Summon.Name + " 挡下 " + taken, taken, false);
+                if (Summon.Hp <= 0)
+                {
+                    Emit(EventKind.Info, Summon.Name + " 消散了", 0, false);
+                    Summon = null;
+                }
+
+                return;
+            }
+
+            DealDamage(Enemy, Player, segmentDamage, true);
         }
 
         // ------------------------------------------------------------ 敌人回合
@@ -514,15 +722,18 @@ namespace Slime.Core
                 case IntentKind.Attack:
                     // 力量必须在这里加进去。敌人攒「力量」的招式（低吼、战吼、龙威……）
                     // 本来就是为了让后面的攻击变疼，不加的话那些招式等于空过一回合。
-                    int strike = intent.EffectiveDamage(Enemy);
-                    for (int i = 0; i < intent.Hits; i++)
                     {
-                        if (CheckEnd())
+                        int strike = intent.EffectiveDamage(Enemy);
+                        int hits = Math.Max(1, intent.Hits);
+                        for (int i = 0; i < hits; i++)
                         {
-                            return;
-                        }
+                            if (CheckEnd())
+                            {
+                                return;
+                            }
 
-                        DealDamage(Enemy, Player, strike, true);
+                            StrikePlayerWithSummonGuard(strike);
+                        }
                     }
 
                     break;
@@ -549,7 +760,21 @@ namespace Slime.Core
                     break;
 
                 case IntentKind.AttackDebuff:
-                    DealDamage(Enemy, Player, intent.Value, true);
+                    // 攻击部分同样走召唤物挡刀；减益照常落在玩家身上。
+                    {
+                        int strike = intent.EffectiveDamage(Enemy);
+                        int hits = Math.Max(1, intent.Hits);
+                        for (int i = 0; i < hits; i++)
+                        {
+                            if (CheckEnd())
+                            {
+                                return;
+                            }
+
+                            StrikePlayerWithSummonGuard(strike);
+                        }
+                    }
+
                     if (!CheckEnd() && intent.AppliesStatus != StatusKind.None)
                     {
                         ApplyStatus(Enemy, Player, intent.AppliesStatus, intent.StatusStacks);
@@ -969,6 +1194,65 @@ namespace Slime.Core
                     ExhaustHand(self, op.A);
                     break;
 
+                // ---- 消耗兑现：本场主动消耗的张数换算成固定伤害 ----
+                case "exhaust_dmg":
+                    {
+                        int dmg = ConsumedTotal * op.A;
+                        if (dmg > 0)
+                        {
+                            Emit(EventKind.Payoff, "余烬清算 " + ConsumedTotal + "×" + op.A, dmg, true);
+                            LoseHp(foe, dmg);
+                        }
+                    }
+
+                    break;
+
+                // ---- 诅咒：手牌诅咒张数换算成固定伤害 / 批量消耗手牌诅咒 ----
+                case "curse_dmg":
+                    {
+                        int curses = CountCurses(self.Hand);
+                        int dmg = curses * op.A;
+                        if (dmg > 0)
+                        {
+                            Emit(EventKind.Payoff, "诅咒回响 " + curses + "×" + op.A, dmg, true);
+                            LoseHp(foe, dmg);
+                        }
+                    }
+
+                    break;
+
+                case "curse_exhaust":
+                    CurseExhaust(self, foe, op.A);
+                    break;
+
+                // ---- 召唤 ----
+                case "summon":
+                    SummonCreature(SummonDefs.Get(op.Text));
+                    break;
+
+                case "sacrifice_summon":
+                    if (Summon != null)
+                    {
+                        string name = Summon.Name;
+                        Summon = null;
+                        Emit(EventKind.Payoff, "献祭 " + name + " → " + op.A, op.A, true);
+                        if (op.A > 0)
+                        {
+                            LoseHp(foe, op.A);
+                        }
+                    }
+
+                    break;
+
+                case "summon_atk":
+                    if (op.A > 0)
+                    {
+                        summonAtkBonus += op.A;
+                        Emit(EventKind.Status, "召唤物攻击 +" + op.A, op.A, false);
+                    }
+
+                    break;
+
                 case "scry":
                     Scry(self, op.A);
                     break;
@@ -1070,6 +1354,15 @@ namespace Slime.Core
 
                 case Condition.EveryOtherTurn:
                     return TurnNumber % 2 == 0;
+
+                case Condition.Exhausted:
+                    return ConsumedTotal >= op.CondValue;
+
+                case Condition.HasSummon:
+                    return Summon != null;
+
+                case Condition.NoSummon:
+                    return Summon == null;
 
                 default:
                     return true;
@@ -1422,11 +1715,56 @@ namespace Slime.Core
         {
             for (int i = 0; i < count && unit.Hand.Count > 0; i++)
             {
+                if (Phase == BattlePhase.Ended)
+                {
+                    return;
+                }
+
                 int index = rng.Range(0, unit.Hand.Count);
                 var card = unit.Hand[index];
                 unit.Hand.RemoveAt(index);
                 unit.ExhaustPile.Add(card);
                 Emit(EventKind.Discard, "消耗 " + card.Name, 1, !unit.IsPlayer);
+                if (unit.IsPlayer)
+                {
+                    ConsumeOne(Enemy);
+                }
+            }
+        }
+
+        /// <summary>消耗手牌中全部诅咒牌，每张独立计入消耗数并造成固定伤害。</summary>
+        private void CurseExhaust(BattleUnit self, BattleUnit foe, int perCurse)
+        {
+            if (self == null)
+            {
+                return;
+            }
+
+            for (int i = self.Hand.Count - 1; i >= 0; i--)
+            {
+                if (Phase == BattlePhase.Ended)
+                {
+                    return;
+                }
+
+                var card = self.Hand[i];
+                if (card == null || card.Def.Kind != CardKind.Curse)
+                {
+                    continue;
+                }
+
+                self.Hand.RemoveAt(i);
+                self.ExhaustPile.Add(card);
+                Emit(EventKind.Discard, "消耗 " + card.Name, 1, !self.IsPlayer);
+                if (self.IsPlayer)
+                {
+                    ConsumeOne(foe);
+                }
+
+                if (perCurse > 0)
+                {
+                    LoseHp(foe, perCurse);
+                }
             }
         }
 

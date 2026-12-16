@@ -66,80 +66,23 @@ namespace Slime.Game
             render();
         }
 
-        /// <summary>库存只在进入时决定一次，之后重绘不再改动价格。</summary>
+        /// <summary>库存只在进入时决定一次，之后重绘不再改动价格。前 3 格分散 + 第 4 格功能位。</summary>
         private void rollOffers()
         {
             var director = App.Director;
-            var pool = DeckRules.RewardPool(App.Cards, director.Chapter, director.Chapter >= 2);
-
-            // 商店用自己的随机源，避免和发牌/战斗的序列互相干扰
-            var rng = new DeterministicRng(director.ActiveSeed + director.Chapter * 7331 + director.DeckCount * 13);
-
-            var bag = new List<CardDef>(pool);
-            rng.Shuffle(bag);
-
-            for (int i = 0; i < bag.Count && offers.Count < 4; i++)
+            // 商店用派生种子，避免和发牌/战斗的序列互相干扰；同一种子读档复现同一摊
+            int seed = director.ActiveSeed + director.Chapter * 7331 + director.DeckCount * 13;
+            var shelf = DeckRules.RollShop(App.Cards, director.Chapter, seed, director.Ban);
+            for (int i = 0; i < shelf.Count && offers.Count < 4; i++)
             {
-                var def = bag[i];
-
-                // 同一系列最多出现一张，避免整摊都是同色
-                bool dup = false;
-                for (int k = 0; k < offers.Count; k++)
+                offers.Add(new Offer
                 {
-                    if (offers[k].Def.Series == def.Series)
-                    {
-                        dup = true;
-                        break;
-                    }
-                }
-
-                if (dup)
-                {
-                    continue;
-                }
-
-                offers.Add(new Offer { Def = def, Price = PriceOf(def) });
-            }
-
-            // 系列分散后凑不满就补，宁可同色也不要空位
-            for (int i = 0; i < bag.Count && offers.Count < 4; i++)
-            {
-                if (contains(bag[i]))
-                {
-                    continue;
-                }
-
-                offers.Add(new Offer { Def = bag[i], Price = PriceOf(bag[i]) });
+                    Def = shelf[i],
+                    Price = DeckRules.PriceOf(shelf[i].Rarity, director.Chapter)
+                });
             }
 
             removePrice = 70 + director.Chapter * 15;
-        }
-
-        private bool contains(CardDef def)
-        {
-            for (int i = 0; i < offers.Count; i++)
-            {
-                if (offers[i].Def.Id == def.Id)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private static int PriceOf(CardDef def)
-        {
-            int chapter = GameApp.I.Director.Chapter;
-            int basePrice;
-            switch (def.Rarity)
-            {
-                case 2: basePrice = 130; break;
-                case 1: basePrice = 88; break;
-                default: basePrice = 52; break;
-            }
-
-            return basePrice + (chapter - 1) * 18;
         }
 
         // ---------------------------------------------------------------- 渲染

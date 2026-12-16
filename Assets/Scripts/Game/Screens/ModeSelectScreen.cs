@@ -100,21 +100,8 @@ namespace Slime.Game
 
         private void Choose(bool endless)
         {
-            // 手上有局才需要确认屏；空档期直接开新局进章节
-            if (App.Director.DeckCount > 0)
-            {
-                App.Push(new RunConfirmScreen(endless));
-                return;
-            }
-
-            StartAndEnter(endless);
-        }
-
-        private void StartAndEnter(bool endless)
-        {
-            App.Director.StartNewRun(endless);
-            App.PersistMeta();
-            App.Replace(new ChapterScreen());
+            // 无论有没有存档都先进确认屏：新局要在这里选难度、起手与禁选
+            App.Push(new RunConfirmScreen(endless));
         }
     }
 }

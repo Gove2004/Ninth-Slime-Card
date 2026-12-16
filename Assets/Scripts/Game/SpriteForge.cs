@@ -1267,6 +1267,21 @@ namespace Slime.Game
             }
         }
 
+        /// <summary>召唤物程序化回退：缺真美术时按 id 生成一只带色小灵体。</summary>
+        public static Sprite Summon(int size, string id, Color color)
+        {
+            int seed = 17;
+            if (!string.IsNullOrEmpty(id))
+            {
+                for (int i = 0; i < id.Length; i++)
+                {
+                    seed = unchecked(seed * 31 + id[i]);
+                }
+            }
+
+            return Slime(size, color, Theme.BgDeep, seed, false, SlimeFace.Neutral);
+        }
+
         public static Sprite Slime(int size, Color body, Color eye, int seed, bool crowned, SlimeFace face = SlimeFace.Neutral)
         {
             size = Mathf.Clamp(size, 48, 512);

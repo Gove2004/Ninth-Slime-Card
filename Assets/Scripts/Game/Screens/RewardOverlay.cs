@@ -8,7 +8,7 @@ namespace Slime.Game
 {
     /// <summary>
     /// 战利品弹层：盖在章节卡牌屏上选奖励，不再单独切一块屏。
-    /// 每场胜利 3 选 1；精英战给两轮（第二轮锁定该系列）。
+    /// 每轮按难度给 2 / 3 / 4 选 1；精英战给两轮（第二轮锁定该系列）。
     /// 牌组到达上限后奖励转为「替换」——选一张移出，再把新牌放进去，
     /// 这样一路打下来牌组不会膨胀到 40 张，构筑反而越打越精。
     /// </summary>
@@ -83,9 +83,10 @@ namespace Slime.Game
                 return;
             }
 
+            var director = GameApp.I.Director;
             var list = ForcedChoices != null && round == 0
                 ? new List<CardDef>(ForcedChoices)
-                : GameApp.I.Director.BuildRewardChoices(3);
+                : director.BuildRewardChoices(director.RewardChoiceCount);
             if (list.Count == 0)
             {
                 Complete();
@@ -119,8 +120,10 @@ namespace Slime.Game
 
                 // 逐张发牌：错峰弹入 + 把初始倾角抹平，比整排"啪"地出现像发牌
                 var rt = view.Root;
+                // 扇形倾角绕整排中点对称展开，3 张与 4 张都不会偏向一侧
+                float fan = (i - (list.Count - 1) * 0.5f) * 6f;
                 rt.localScale = Vector3.one * (CardScale * 0.7f);
-                rt.localRotation = Quaternion.Euler(0f, 0f, (i - 1) * 6f);
+                rt.localRotation = Quaternion.Euler(0f, 0f, fan);
                 Tween.Scale(rt, CardScale * 0.7f, CardScale, 0.34f, Easing.OutBack, null, 0.06f * i);
                 Tween.To(0.34f, k =>
                 {
@@ -129,7 +132,7 @@ namespace Slime.Game
                         return;
                     }
 
-                    rt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp((i - 1) * 6f, 0f, k));
+                    rt.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(fan, 0f, k));
                 }, Easing.OutCubic, null, 0.06f * i);
 
                 BuildRoleTag(content, def, left + step * i, 0.06f * i);

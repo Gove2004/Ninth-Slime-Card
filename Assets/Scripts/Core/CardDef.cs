@@ -9,7 +9,8 @@ namespace Slime.Core
         Attack = 0,  // 攻击：吃力量加成，触发荆棘
         Skill = 1,   // 技能：护盾、抽牌、抽能
         Spell = 2,   // 咒文：吃专注加成
-        Power = 3    // 能力：打出后整场生效，不进弃牌堆
+        Power = 3,   // 能力：打出后整场生效，不进弃牌堆
+        Curse = 4    // 诅咒：不可打出，回合结束留在手牌会失去生命
     }
 
     /// <summary>目标选择。</summary>
@@ -42,7 +43,10 @@ namespace Slime.Core
         EnergyZero,      // 能量已耗尽
         TookDamage,      // 本回合受过伤
         DrawPileLow,     // 抽牌堆 <= A 张
-        EveryOtherTurn   // 偶数回合
+        EveryOtherTurn,  // 偶数回合
+        Exhausted,       // 本场已消耗张数 >= A
+        HasSummon,       // 召唤物在场
+        NoSummon         // 召唤物不在场
     }
 
     /// <summary>
@@ -77,6 +81,9 @@ namespace Slime.Core
 
         /// <summary>状态载荷（kind == "status"）。</summary>
         public StatusKind StatusKind = StatusKind.None;
+
+        /// <summary><c>onexhaust:*</c> 的触发效果。</summary>
+        public EffectOp Sub;
 
         /// <summary>倍率（kind == "mul"）。</summary>
         public bool IsIf { get { return Kind == "if"; } }
@@ -181,6 +188,17 @@ namespace Slime.Core
             op.PerTurn = perTurn;
             op.OnPlay = onPlay;
 
+            if (op.Kind == "onexhaust")
+            {
+                int colon = head.IndexOf(':');
+                if (colon > 0)
+                {
+                    op.Sub = ParseOp(head.Substring(colon + 1), v1, v2, v3);
+                }
+
+                return op;
+            }
+
             if (op.Kind == "if")
             {
                 // DSL 形如 if:cond|then|else，其中 cond 写在 head 里（冒号之后），
@@ -228,6 +246,15 @@ namespace Slime.Core
                 return op;
             }
 
+            // 生成指定牌：addcard:<卡id>:<数量>。卡 id 进 A、数量进 B，Text 留 id 字符串。
+            if (op.Kind == "addcard")
+            {
+                op.Text = seg.Length > 1 ? seg[1].Trim() : string.Empty;
+                op.A = seg.Length > 1 ? Arg(seg[1], v1, v2, v3, 0) : 0;
+                op.B = seg.Length > 2 ? Arg(seg[2], v1, v2, v3, 1) : 1;
+                return op;
+            }
+
             if (seg.Length > 1)
             {
                 op.A = Arg(seg[1], v1, v2, v3, 0);
@@ -263,6 +290,7 @@ namespace Slime.Core
             switch (kind)
             {
                 case "addcard":
+                case "summon":
                 case "addrandom":
                 case "discardall":
                 case "choice":
@@ -327,6 +355,9 @@ namespace Slime.Core
                 case "tookdamage": return Condition.TookDamage;
                 case "drawpilelow": case "decklow": return Condition.DrawPileLow;
                 case "even": case "everyother": return Condition.EveryOtherTurn;
+                case "exhausted": return Condition.Exhausted;
+                case "hassummon": return Condition.HasSummon;
+                case "nosummon": return Condition.NoSummon;
                 default: return Condition.Always;
             }
         }
@@ -363,12 +394,18 @@ namespace Slime.Core
         /// <summary>打出后消耗（不进弃牌堆）。</summary>
         public bool Exhaust;
 
-        /// <summary>稀有度：0 普通 / 1 罕见 / 2 稀有。</summary>
+        /// <summary>品质：0 白 / 1 绿 / 2 蓝 / 3 紫 / 4 金。</summary>
         public int Rarity;
 
         public string Text(int level)
         {
             return Render(Raw, Cost - level, V1 + UpV1 * level, V2 + UpV2 * level, V3 + UpV3 * level);
+        }
+
+        /// <summary>按给定数值渲染描述（战斗内传入含成长的当前数值）。</summary>
+        public string TextWith(int cost, int v1, int v2, int v3)
+        {
+            return Render(Raw, Math.Max(0, cost), v1, v2, v3);
         }
 
         public static string Render(string raw, int cost, int v1, int v2, int v3)
@@ -403,7 +440,11 @@ namespace Slime.Core
         Dark = 7,     // 暗咒 · 中毒与诅咒
         Arcane = 8,   // 秘术 · 抽牌与能量
         Spring = 9,   // 新春 · 爆竹与团圆
-        Anniversary = 10  // 一周年 · 纪念与庆典
+        Anniversary = 10, // 一周年 · 纪念与庆典
+        Temper = 11,  // 磨砺 · 成长强化
+        Ember = 12,   // 余烬 · 消耗与灼烧兑现
+        Hex = 13,     // 咒缚 · 诅咒与毒兑现
+        Spirit = 14   // 唤灵 · 召唤与能量抽牌
     }
 
     public static class Series
@@ -412,7 +453,8 @@ namespace Slime.Core
         {
             CardSeries.Strike, CardSeries.Blade, CardSeries.Fire, CardSeries.Ice,
             CardSeries.Thunder, CardSeries.Light, CardSeries.Dark, CardSeries.Arcane,
-            CardSeries.Spring, CardSeries.Anniversary
+            CardSeries.Spring, CardSeries.Anniversary,
+            CardSeries.Temper, CardSeries.Ember, CardSeries.Hex, CardSeries.Spirit
         };
 
         public static string DisplayName(CardSeries s)
@@ -429,6 +471,10 @@ namespace Slime.Core
                 case CardSeries.Arcane: return "秘术";
                 case CardSeries.Spring: return "新春";
                 case CardSeries.Anniversary: return "一周年";
+                case CardSeries.Temper: return "磨砺";
+                case CardSeries.Ember: return "余烬";
+                case CardSeries.Hex: return "咒缚";
+                case CardSeries.Spirit: return "唤灵";
                 default: return "无系";
             }
         }
@@ -447,6 +493,10 @@ namespace Slime.Core
                 case CardSeries.Arcane: return "arcane";
                 case CardSeries.Spring: return "spring";
                 case CardSeries.Anniversary: return "anniversary";
+                case CardSeries.Temper: return "temper";
+                case CardSeries.Ember: return "ember";
+                case CardSeries.Hex: return "hex";
+                case CardSeries.Spirit: return "spirit";
                 default: return "none";
             }
         }
@@ -484,6 +534,10 @@ namespace Slime.Core
                 case CardSeries.Arcane: return "抽牌与能量，把牌握在手里";
                 case CardSeries.Spring: return "爆竹与团圆，喜庆的爆发";
                 case CardSeries.Anniversary: return "与史莱姆共度的第一年";
+                case CardSeries.Temper: return "越磨越利，数值随出手成长";
+                case CardSeries.Ember: return "消耗手牌，把余烬烧成爆发";
+                case CardSeries.Hex: return "诅咒缠身，以毒与咒兑现";
+                case CardSeries.Spirit: return "召唤灵仆，以能量与抽牌周旋";
                 default: return string.Empty;
             }
         }

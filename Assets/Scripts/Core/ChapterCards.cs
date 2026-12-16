@@ -76,7 +76,13 @@ namespace Slime.Core
         /// <summary>无限年每十层一个首领，其余层与普通章节同构。</summary>
         public const int EndlessSegment = 10;
 
-        public static List<EncounterCard> Deal(int chapter, int floor, int seed, bool endless)
+        /// <summary>
+        /// 发一层的遭遇卡。<paramref name="difficulty"/> 决定精英出现率；
+        /// <paramref name="gold"/> 与 <paramref name="deckCount"/> 用于判定首领层异闻
+        /// （deckCount 传负数表示上下文未知，不触发异闻）。
+        /// </summary>
+        public static List<EncounterCard> Deal(int chapter, int floor, int seed, bool endless,
+            int difficulty = DeckRules.DifficultyNormal, int gold = 0, int deckCount = -1)
         {
             int ch = EnemyRoster.ClampChapter(chapter);
             int rel = endless ? floor % EndlessSegment : floor;
@@ -90,12 +96,27 @@ namespace Slime.Core
             // 首领层只摆一张：章末不该再让玩家绕开决战去做别的事。
             if (rel >= last)
             {
-                hand.Add(Make(0, NodeKind.Boss, rng, ch, floor, endless));
+                string bossId = null;
+                if (!endless)
+                {
+                    if (ch == 2 && deckCount >= 0 && deckCount <= 9)
+                    {
+                        bossId = EnemyRoster.HiddenSlimeNineId;
+                    }
+                    else if (ch == 3 && gold >= 150)
+                    {
+                        bossId = EnemyRoster.HiddenNianId;
+                    }
+                }
+
+                hand.Add(Make(0, NodeKind.Boss, rng, ch, floor, endless, null, bossId));
                 return hand;
             }
 
             // 两张战斗遭遇。中后段有机会把其中一张换成精英，开局前几层不塞硬骨头。
-            bool elite = rel >= 5 && rng.Range(0, 100) < 30;
+            int eliteRate = difficulty == DeckRules.DifficultyEasy ? 15
+                : difficulty == DeckRules.DifficultyHard ? 45 : 30;
+            bool elite = rel >= 5 && rng.Range(0, 100) < eliteRate;
             var first = Make(0, elite ? NodeKind.Elite : NodeKind.Battle, rng, ch, floor, endless);
             var second = Make(1, NodeKind.Battle, rng, ch, floor, endless, first.EnemyId);
             hand.Add(first);
@@ -131,13 +152,15 @@ namespace Slime.Core
         }
 
         private static EncounterCard Make(int slot, NodeKind kind, DeterministicRng rng,
-            int chapter, int floor, bool endless, string excludeEnemy = null)
+            int chapter, int floor, bool endless, string excludeEnemy = null, string bossId = null)
         {
             var card = new EncounterCard { Slot = slot, Kind = kind, Seed = rng.Next() };
 
             if (kind == NodeKind.Boss)
             {
-                var boss = endless ? EnemyRoster.EndlessBossFor(floor) : EnemyRoster.BossOf(chapter);
+                var boss = !string.IsNullOrEmpty(bossId)
+                    ? EnemyRoster.Get(bossId)
+                    : (endless ? EnemyRoster.EndlessBossFor(floor) : EnemyRoster.BossOf(chapter));
                 card.EnemyId = boss.Id;
                 card.Title = boss.Name;
                 return card;

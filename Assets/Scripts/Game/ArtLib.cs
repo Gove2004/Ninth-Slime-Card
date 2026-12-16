@@ -36,6 +36,17 @@ namespace Slime.Game
             return Load("Art/Monsters/" + spriteName);
         }
 
+        /// <summary>召唤物立绘，按 SummonDef.Sprite 取 Art/Summons 下的同名图；缺图返回 null。</summary>
+        public static Sprite Summon(string spriteName)
+        {
+            if (string.IsNullOrEmpty(spriteName))
+            {
+                return null;
+            }
+
+            return Load("Art/Summons/" + spriteName);
+        }
+
         /// <summary>场景背景图，key 对应 Art/Bg 下的图名（如 bg_battle）。取不到返回 null，调用方回退默认背景。</summary>
         public static Sprite Bg(string key)
         {

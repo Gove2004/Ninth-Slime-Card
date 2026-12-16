@@ -94,6 +94,7 @@ namespace Slime.Game
         private Image enemyHpBack;
         private TextMeshProUGUI enemyHpText;
         private TextMeshProUGUI enemyNameLabel;
+        private TextMeshProUGUI intentLabel;
         private RectTransform enemyStatusRow;
         private CanvasGroup enemyStatusFade;
         private CanvasGroup playerBuffsFade;
@@ -104,6 +105,19 @@ namespace Slime.Game
         private Image playerHpFill;
         private TextMeshProUGUI playerHpText;
         private RectTransform playerBuffs;
+
+        // 召唤槽（玩家侧 HUD）：字形徽章 + 生命条 + 攻击数字，离场/替换 0.12 秒淡出
+        private RectTransform summonRoot;
+        private CanvasGroup summonFade;
+        private Image summonBadge;
+        private Image summonArt;
+        private TextMeshProUGUI summonGlyph;
+        private TextMeshProUGUI summonAtkLabel;
+        private Image summonHpFill;
+        private SummonUnit shownSummon;
+        private SummonUnit pendingSummon;
+        private bool summonFadingOut;
+        private float summonAlpha;
 
         // 中间
         private RectTransform manaRow;
@@ -303,6 +317,12 @@ namespace Slime.Game
             Ui.Fixed(enemyNameLabel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(StageX, NameY), new Vector2(460f, 40f));
 
+            // 敌方意图：显示在头顶，召唤物在场时攻击数值后追加目标字形
+            intentLabel = Ui.Label("EnemyIntent", Root, string.Empty, Theme.H4, Theme.Danger,
+                TextAlignmentOptions.Center);
+            Ui.Fixed(intentLabel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(StageX, PortraitY + PortraitSize * 0.5f + 42f), new Vector2(560f, 44f));
+
             enemyHpBack = Ui.Ticket("EnemyHpBar", Root, 8, Theme.PanelSunken, Theme.WithAlpha(Theme.Danger, 0.45f), 1);
             Ui.Fixed(enemyHpBack.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(StageX, HpY), new Vector2(HpBarW, 30f));
@@ -338,6 +358,41 @@ namespace Slime.Game
             enemyHpText.text = e.Hp + " / " + e.HpMax;
 
             RebuildStatus(enemyStatusRow, e, true);
+            RefreshIntent();
+        }
+
+        /// <summary>敌方当前意图；召唤物在场时，攻击意图后面补上「→字形」表示会被挡刀。</summary>
+        private void RefreshIntent()
+        {
+            if (intentLabel == null)
+            {
+                return;
+            }
+
+            var intent = session.CurrentIntent;
+            if (intent == null)
+            {
+                if (intentLabel.text.Length > 0)
+                {
+                    intentLabel.text = string.Empty;
+                }
+
+                return;
+            }
+
+            string text = intent.Describe(session.Enemy);
+            if (session.Summon != null && session.Summon.Def != null && intent.Kind == IntentKind.Attack)
+            {
+                text += "→" + session.Summon.Glyph;
+            }
+
+            if (intentLabel.text != text)
+            {
+                intentLabel.text = text;
+            }
+
+            bool attack = intent.Kind == IntentKind.Attack || intent.Kind == IntentKind.AttackDebuff;
+            intentLabel.color = attack ? Theme.Danger : Theme.Gold;
         }
 
         #endregion
@@ -519,6 +574,170 @@ namespace Slime.Game
             manaRow = Ui.Node("ManaRow", Root);
             Ui.Fixed(manaRow, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(ManaX, ManaY), new Vector2(240f, 120f));
+
+            BuildSummonSlot();
+        }
+
+        /// <summary>玩家侧召唤槽：字形徽章 + 攻击数字 + 生命条，不写文字标签；无召唤时不占位。</summary>
+        private void BuildSummonSlot()
+        {
+            summonRoot = Ui.Node("SummonSlot", Root);
+            summonFade = summonRoot.gameObject.AddComponent<CanvasGroup>();
+            summonFade.alpha = 0f;
+            Ui.Fixed(summonRoot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(-StageX - 304f, PortraitY - 26f), new Vector2(176f, 128f));
+
+            summonBadge = Ui.Panel("Badge", summonRoot,
+                SpriteForge.Circle(88, Theme.WithAlpha(Theme.Darken(Theme.SeriesSpirit, 0.72f), 0.95f), Theme.SeriesSpirit, 2),
+                Color.white);
+            Ui.Fixed(summonBadge.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(-44f, 18f), new Vector2(84f, 84f));
+
+            summonArt = Ui.Panel("Art", summonBadge.transform, null, Theme.WithAlpha(Color.white, 0.30f));
+            summonArt.preserveAspect = true;
+            Ui.Fixed(summonArt.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 0f), new Vector2(54f, 54f));
+
+            summonGlyph = Ui.Label("Glyph", summonBadge.transform, string.Empty, 40, Theme.Paper,
+                TextAlignmentOptions.Center);
+            summonGlyph.fontStyle = FontStyles.Bold;
+            Ui.Stretch(summonGlyph.rectTransform, 0f, 0f, 0f, 0f);
+
+            summonAtkLabel = Ui.Label("Atk", summonRoot, string.Empty, 46, Theme.Gold, TextAlignmentOptions.Left);
+            summonAtkLabel.fontStyle = FontStyles.Bold;
+            Ui.Fixed(summonAtkLabel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(40f, 18f), new Vector2(80f, 58f));
+
+            var hpBack = Ui.Ticket("HpBack", summonRoot, 6,
+                Theme.WithAlpha(Theme.PanelSunken, 0.95f), Theme.WithAlpha(Theme.SeriesSpirit, 0.55f), 1);
+            Ui.Fixed(hpBack.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -40f), new Vector2(156f, 18f));
+
+            summonHpFill = Ui.Panel("HpFill", hpBack.transform, SpriteForge.Bar(32, 12, 4, Theme.Hp), Color.white);
+            Ui.Fixed(summonHpFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(3f, 0f), new Vector2(150f, 12f));
+
+            summonRoot.gameObject.SetActive(false);
+        }
+
+        private static Color SummonAccent(SummonDef def)
+        {
+            switch (def.Id)
+            {
+                case "mud": return Theme.SeriesTemper;
+                case "flame": return Theme.SeriesFire;
+                case "shade": return Theme.SeriesSpirit;
+                default: return Theme.SeriesSpirit;
+            }
+        }
+
+        private void RefreshSummon()
+        {
+            if (summonRoot == null)
+            {
+                return;
+            }
+
+            var cur = session.Summon;
+            bool curExists = cur != null && cur.Def != null;
+
+            if (curExists && ReferenceEquals(cur, shownSummon))
+            {
+                ApplySummonValues(cur);
+                return;
+            }
+
+            if (!curExists && shownSummon == null && !summonFadingOut)
+            {
+                return;
+            }
+
+            // 替换或离场：旧召唤物先 0.12 秒淡出，再切到新状态淡入
+            if (summonAlpha > 0.001f)
+            {
+                pendingSummon = curExists ? cur : null;
+                summonFadingOut = true;
+                return;
+            }
+
+            SwitchSummon(curExists ? cur : null);
+        }
+
+        private void SwitchSummon(SummonUnit cur)
+        {
+            summonFadingOut = false;
+            shownSummon = cur;
+
+            if (cur == null || cur.Def == null)
+            {
+                shownSummon = null;
+                summonAlpha = 0f;
+                summonFade.alpha = 0f;
+                if (summonRoot != null)
+                {
+                    summonRoot.gameObject.SetActive(false);
+                }
+
+                return;
+            }
+
+            var def = cur.Def;
+            Color accent = SummonAccent(def);
+            summonRoot.gameObject.SetActive(true);
+            summonAlpha = 0f;
+            summonFade.alpha = 0f;
+
+            summonBadge.sprite = SpriteForge.Circle(88,
+                Theme.WithAlpha(Theme.Darken(accent, 0.72f), 0.95f), accent, 2);
+            summonBadge.color = Color.white;
+
+            Sprite art = ArtLib.Summon(def.Sprite);
+            summonArt.sprite = art != null ? art : SpriteForge.Summon(128, def.Id, accent);
+            summonGlyph.text = def.Glyph;
+            summonGlyph.color = Theme.Lighten(accent, 0.55f);
+            ApplySummonValues(cur);
+        }
+
+        private void ApplySummonValues(SummonUnit cur)
+        {
+            if (cur == null || cur.Def == null || summonAtkLabel == null)
+            {
+                return;
+            }
+
+            int atk = Mathf.Max(0, cur.Def.Attack + session.SummonAttackBonus);
+            string atkText = atk.ToString();
+            if (summonAtkLabel.text != atkText)
+            {
+                summonAtkLabel.text = atkText;
+            }
+
+            float pct = cur.HpMax > 0 ? Mathf.Clamp01((float)cur.Hp / cur.HpMax) : 0f;
+            Ui.Fixed(summonHpFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(3f, 0f), new Vector2(Mathf.Max(0f, 150f * pct), 12f));
+        }
+
+        /// <summary>召唤槽淡入淡出：每帧推进 alpha，离场/替换用 Theme.Fast（0.12 秒）。</summary>
+        private void TickSummon(float dt)
+        {
+            if (summonRoot == null)
+            {
+                return;
+            }
+
+            float target = summonFadingOut || shownSummon == null ? 0f : 1f;
+            if (!Mathf.Approximately(summonAlpha, target))
+            {
+                summonAlpha = Mathf.MoveTowards(summonAlpha, target, dt / Theme.Fast);
+                summonFade.alpha = summonAlpha;
+            }
+
+            if (summonFadingOut && summonAlpha <= 0.001f)
+            {
+                var next = pendingSummon;
+                pendingSummon = null;
+                SwitchSummon(next);
+            }
         }
 
         private void RefreshPlayer()
@@ -538,6 +757,7 @@ namespace Slime.Game
 
             RebuildMana();
             RebuildBuffs(playerBuffs, p);
+            RefreshSummon();
         }
 
         private void RebuildMana()
@@ -818,7 +1038,10 @@ namespace Slime.Game
                    && dragView == null
                    && session != null
                    && session.Phase == BattlePhase.PlayerTurn
-                   && !session.Finished;
+                   && !session.Finished
+                   && view != null
+                   && view.Instance != null
+                   && view.Instance.Def.Kind != CardKind.Curse;
         }
 
         public void OnCardDragBegin(CardView view, PointerEventData data)
@@ -1067,6 +1290,19 @@ namespace Slime.Game
 
         public void OnCardTapped(CardView view)
         {
+            // 诅咒牌不可打出：给一次明确的拒绝反馈，而不是静默无反应
+            if (view != null && view.Instance != null && view.Instance.Def.Kind == CardKind.Curse)
+            {
+                GameApp.I.Audio.PlaySfx("ui_click");
+                GameApp.I.Toast("诅咒牌无法打出");
+                if (view.Root != null)
+                {
+                    Tween.Punch(view.Root, 0.04f, 0.16f);
+                }
+
+                return;
+            }
+
             // 轻点不出牌——但把出牌区抖一下，明确告诉玩家"要拖过去"
             if (!CanDragCard(view))
             {
@@ -2198,6 +2434,7 @@ namespace Slime.Game
             TickFloats(deltaTime);
             TickBanner();
             TickDropZoneHint();
+            TickSummon(deltaTime);
 
             if (settlePending)
             {

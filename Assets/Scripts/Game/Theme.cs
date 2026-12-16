@@ -33,7 +33,26 @@ namespace Slime.Game
         public static readonly Color Shield = Hex("#9FB4CC");
         public static readonly Color Hp = Hex("#E8556B");
 
-        // ---- 系列配色（战技 / 剑技 / 炎咒 / 冰咒 / 雷咒 / 光咒 / 暗咒 / 秘术 / 新春 / 一周年）----
+        // ---- 品质五档（白/绿/蓝/紫/金）：卡框描边色，不给卡面加文字 ----
+        public static readonly Color QualityWhite = Hex("#D9D4C8");
+        public static readonly Color QualityGreen = Hex("#7FBF6A");
+        public static readonly Color QualityBlue = Hex("#6FA8FF");
+        public static readonly Color QualityPurple = Hex("#B57BFF");
+        public static readonly Color QualityGold = Hex("#F2C14E");
+
+        public static Color QualityColor(int rarity)
+        {
+            switch (rarity)
+            {
+                case 1: return QualityGreen;
+                case 2: return QualityBlue;
+                case 3: return QualityPurple;
+                case 4: return QualityGold;
+                default: return QualityWhite;
+            }
+        }
+
+        // ---- 系列配色（战技 / 剑技 / 炎咒 / 冰咒 / 雷咒 / 光咒 / 暗咒 / 秘术 / 新春 / 一周年 / 磨砺 / 余烬 / 咒缚 / 唤灵）----
         public static readonly Color SeriesStrike = Hex("#8FA6BF");  // 战技 · 中性钢灰
         public static readonly Color SeriesBlade = Hex("#D9553F");   // 剑技 · 火焰赤
         public static readonly Color SeriesFire = Hex("#E8862A");    // 炎咒 · 橙金
@@ -44,6 +63,10 @@ namespace Slime.Game
         public static readonly Color SeriesArcane = Hex("#4FC0A8");   // 秘术 · 青碧
         public static readonly Color SeriesSpring = Hex("#D8402F");   // 新春 · 灯笼红（比剑技的火焰赤更深更沉）
         public static readonly Color SeriesAnniversary = Hex("#C9A227"); // 一周年 · 香槟金（比雷咒的电黄更暗更暖）
+        public static readonly Color SeriesTemper = Hex("#B99A6B");   // 磨砺 · 砂金褐
+        public static readonly Color SeriesEmber = Hex("#C96A3B");    // 余烬 · 炉铜
+        public static readonly Color SeriesHex = Hex("#7FBF4D");      // 咒缚 · 咒绿
+        public static readonly Color SeriesSpirit = Hex("#C56BDD");   // 唤灵 · 灵紫
 
         // 字号按「手机横屏能不能看清」定，不按桌面显示器能不能看清定。
         // 画布参考 1920×1080、match 0.5，在 2400×1080 的手机上缩放约 1.12 倍；
@@ -87,6 +110,10 @@ namespace Slime.Game
                 case CardSeries.Arcane: return SeriesArcane;
                 case CardSeries.Spring: return SeriesSpring;
                 case CardSeries.Anniversary: return SeriesAnniversary;
+                case CardSeries.Temper: return SeriesTemper;
+                case CardSeries.Ember: return SeriesEmber;
+                case CardSeries.Hex: return SeriesHex;
+                case CardSeries.Spirit: return SeriesSpirit;
                 default: return TextFaint;
             }
         }

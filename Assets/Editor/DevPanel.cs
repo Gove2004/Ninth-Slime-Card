@@ -163,6 +163,7 @@ namespace Slime.DevTools
                 case "reward":
                     EnsureRun(app);
                     {
+                        RewardOverlay.ForcedChoices = null;
                         var session = WinBattle(app, NodeKind.Battle);
                         app.Replace(new ChapterScreen(session));
                     }
@@ -172,6 +173,7 @@ namespace Slime.DevTools
                     EnsureRun(app);
                     {
                         // 精英战奖励是两轮，用来验收"再选一张"
+                        RewardOverlay.ForcedChoices = null;
                         var session = WinBattle(app, NodeKind.Elite);
                         app.Replace(new ChapterScreen(session));
                     }
@@ -244,6 +246,70 @@ namespace Slime.DevTools
 
                 case "audio":
                     return AudioCheck();
+
+                // 异闻首领：第二章首领层，牌组压到 9 张 → 史莱姆九世
+                case "hidden-boss":
+                    EnsureRun(app);
+                    {
+                        var director = app.Director;
+                        while (director.Deck.Count > 9)
+                        {
+                            director.Deck.RemoveAt(director.Deck.Count - 1);
+                        }
+
+                        director.Chapter = 2;
+                        director.Floor = EnemyRoster.FloorsPerChapter - 2;
+                        director.Phase = RunPhase.Chapter;
+                        director.Advance();
+                        if (director.Hand.Count > 0)
+                        {
+                            director.ChooseCard(0);
+                        }
+
+                        app.PersistMeta();
+                        app.Replace(new BattleScreen());
+                        return "hidden-boss: chapter=" + director.Chapter
+                             + " floor=" + (director.Floor + 1)
+                             + " enemy=" + director.ActiveEnemyId;
+                    }
+
+                // 召唤：进一场普通战并打出一张「唤泥」，验收召唤槽与意图箭头
+                case "summon":
+                    EnsureRun(app);
+                    {
+                        var battle = EnterKind(app, NodeKind.Battle);
+                        return battle == null ? "no battle" : GrantAndPlay(battle, 195);
+                    }
+
+                // 新局配置：难度 / 起手 / 禁选三行与两个 5×3 选择器
+                case "difficulty":
+                    {
+                        app.Meta.DifficultyPref = (DeckRules.ClampDifficulty(app.Meta.DifficultyPref) + 1) % 3;
+                        app.PersistMeta();
+                        app.Replace(new RunConfirmScreen(false, true));
+                        return "difficulty=" + app.Meta.DifficultyPref;
+                    }
+
+                case "starter":
+                    {
+                        app.Meta.RunStarter =
+                            (DeckRules.ClampStarter(app.Meta.RunStarter) + 1) % DeckRules.StarterDecks.Length;
+                        app.PersistMeta();
+                        var starterPicker = new RunConfirmScreen(false, true);
+                        app.Replace(starterPicker);
+                        starterPicker.DebugOpenStarterPicker();
+                        return "starter=" + app.Meta.RunStarter + " " + DeckRules.StarterName(app.Meta.RunStarter);
+                    }
+
+                case "ban":
+                    {
+                        app.Meta.RunBan = (DeckRules.ClampBan(app.Meta.RunBan) + 1) % 15;
+                        app.PersistMeta();
+                        var banPicker = new RunConfirmScreen(false, true);
+                        app.Replace(banPicker);
+                        banPicker.DebugOpenBanPicker();
+                        return "ban=" + app.Meta.RunBan;
+                    }
 
                 default:
                     return "unknown screen: " + screen;
@@ -369,6 +435,35 @@ namespace Slime.DevTools
             return "seeded: cards=" + app.Cards.Count
                  + " discovered=" + app.Meta.DiscoveredCards.Count
                  + " achievements=" + (app.Achievements != null ? app.Achievements.All.Count : 0);
+        }
+
+        /// <summary>把指定卡加入手牌并直接打出，用于验收新机制的战斗表现。</summary>
+        private static string GrantAndPlay(BattleScreen battle, int cardId)
+        {
+            if (battle == null)
+            {
+                return "no battle";
+            }
+
+            var session = battle.DebugSession;
+            if (session == null)
+            {
+                return "no session";
+            }
+
+            var def = GameApp.I.Cards.Get(cardId);
+            if (def == null)
+            {
+                return "card not found: " + cardId;
+            }
+
+            session.Player.Hand.Add(CardInstance.Wrap(def));
+            session.Player.Energy = Mathf.Max(session.Player.Energy, 10);
+            int index = session.Player.Hand.Count - 1;
+            bool ok = session.PlayCard(index);
+            battle.DebugRefresh();
+            return "play=" + def.Name + " ok=" + ok
+                 + " summon=" + (session.Summon != null ? session.Summon.Name : "null");
         }
 
         /// <summary>把牌组换成全员八系列，方便看各种卡面。</summary>

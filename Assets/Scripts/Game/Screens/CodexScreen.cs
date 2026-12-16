@@ -79,8 +79,26 @@ namespace Slime.Game
         {
             int totalAchievements = App.Achievements != null ? App.Achievements.All.Count : 0;
 
+            // 图鉴只统计可获取的 126 张（14 系列 ×9）；衍生诅咒「咒印」不计入收藏
+            int totalCards = 0;
+            int foundCards = 0;
+            for (int i = 0; i < App.Cards.All.Count; i++)
+            {
+                var def = App.Cards.All[i];
+                if (def.Kind == CardKind.Curse)
+                {
+                    continue;
+                }
+
+                totalCards++;
+                if (App.Meta.DiscoveredCards.Contains(def.Id))
+                {
+                    foundCards++;
+                }
+            }
+
             TabButton("TabCards", 0f, 330f, active == Tab.Cards,
-                "卡 牌 图 鉴  " + App.Meta.DiscoveredCards.Count + " / " + App.Cards.Count,
+                "卡 牌 图 鉴  " + foundCards + " / " + totalCards,
                 () => Show(Tab.Cards));
 
             TabButton("TabMech", 342f, 240f, active == Tab.Mechanics,
@@ -130,6 +148,7 @@ namespace Slime.Game
             {
                 var series = Series.All[s];
                 var list = App.Cards.OfSeries(series);
+                list.RemoveAll(def => def.Kind == CardKind.Curse);
                 if (list.Count == 0)
                 {
                     continue;
@@ -362,6 +381,7 @@ namespace Slime.Game
                 case CardKind.Skill: return "技能";
                 case CardKind.Spell: return "咒文";
                 case CardKind.Power: return "能力";
+                case CardKind.Curse: return "诅咒";
                 default: return string.Empty;
             }
         }

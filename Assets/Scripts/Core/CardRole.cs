@@ -71,6 +71,12 @@ namespace Slime.Core
                 return links;
             }
 
+            // 带「消耗」标记的非能力牌：打出即计入本场消耗数（攒消耗）。
+            if (def.Exhaust && def.Kind != CardKind.Power)
+            {
+                links.Add(new CardLink { Term = "消耗", Setup = true });
+            }
+
             Collect(def.Ops, links);
             return Merge(links);
         }
@@ -498,6 +504,44 @@ namespace Slime.Core
                             Consumes = true
                         });
                         break;
+
+                    case "grow":
+                        links.Add(new CardLink { Term = "成长", Setup = true });
+                        break;
+
+                    case "exhaust_hand":
+                        links.Add(new CardLink { Term = "消耗", Setup = true });
+                        break;
+
+                    case "onexhaust":
+                    case "exhaust_dmg":
+                        links.Add(new CardLink { Term = "消耗", Consumes = true });
+                        break;
+
+                    case "addcard":
+                        if (op.A == 194)
+                        {
+                            links.Add(new CardLink { Term = "诅咒牌", Setup = true });
+                        }
+                        break;
+
+                    case "curse_dmg":
+                        links.Add(new CardLink { Term = "诅咒牌", Consumes = true });
+                        break;
+
+                    case "curse_exhaust":
+                        links.Add(new CardLink { Term = "诅咒牌", Consumes = true });
+                        links.Add(new CardLink { Term = "消耗", Setup = true });
+                        break;
+
+                    case "summon":
+                    case "summon_atk":
+                        links.Add(new CardLink { Term = "召唤", Setup = true });
+                        break;
+
+                    case "sacrifice_summon":
+                        links.Add(new CardLink { Term = "召唤", Consumes = true });
+                        break;
                 }
             }
         }
@@ -526,6 +570,10 @@ namespace Slime.Core
                     return NeedsTerm("护盾");
                 case Condition.HasStatus:
                     return Needs((StatusKind)op.CondValue);
+                case Condition.Exhausted:
+                    return NeedsTerm("消耗");
+                case Condition.HasSummon:
+                    return NeedsTerm("召唤");
                 default:
                     return null;
             }

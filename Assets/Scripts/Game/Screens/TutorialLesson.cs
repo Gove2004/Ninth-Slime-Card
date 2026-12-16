@@ -103,14 +103,14 @@ namespace Slime.Game
             return session;
         }
 
-        /// <summary>Gove 的对话框挂在屏幕上方，盖住战报行，不压立绘与血条。</summary>
+        /// <summary>Gove 的对话框贴在左上角，盖住战报行，给右上的敌方意图标签让出整块空间。</summary>
         public void Attach(RectTransform root)
         {
             var box = Ui.Ticket("GoveBubble", root, 14,
                 Theme.WithAlpha(Theme.Ink, 0.94f), Theme.WithAlpha(Theme.Accent, 0.55f), 1);
             bubble = box.rectTransform;
-            Ui.Fixed(bubble, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -104f), new Vector2(1340f, 124f));
+            Ui.Fixed(bubble, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(52f, -104f), new Vector2(1040f, 116f));
 
             var bar = Ui.Solid("GoveBar", bubble, Theme.Accent);
             bar.raycastTarget = false;
@@ -122,14 +122,14 @@ namespace Slime.Game
                 Color.white);
             face.raycastTarget = false;
             Ui.Fixed(face.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(56f, 0f), new Vector2(84f, 84f));
+                new Vector2(32f, 0f), new Vector2(76f, 76f));
 
-            caption = Ui.Label("GoveLine", bubble, string.Empty, Theme.H3, Theme.Paper,
+            caption = Ui.Label("GoveLine", bubble, string.Empty, Theme.H4, Theme.Paper,
                 TextAlignmentOptions.Left);
             caption.enableWordWrapping = true;
-            caption.lineSpacing = 6f;
+            caption.lineSpacing = 4f;
             Ui.Fixed(caption.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(168f, 0f), new Vector2(1130f, 100f));
+                new Vector2(126f, 0f), new Vector2(880f, 96f));
 
             Say("我是 Gove，一只会教牌的史莱姆。\n今天你只有一张牌：按住它，拖到中间的牌桌再松手。");
         }

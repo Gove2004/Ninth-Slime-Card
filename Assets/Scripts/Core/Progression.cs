@@ -30,6 +30,18 @@ namespace Slime.Core
         /// <summary>当前局模式：0 = 普通周目，1 = 无限年。</summary>
         public int RunMode;
 
+        /// <summary>上次选择的难度（0 简单 / 1 普通 / 2 困难），跨局保留。</summary>
+        public int DifficultyPref = 1;
+
+        /// <summary>当前局难度（0 简单 / 1 普通 / 2 困难）。</summary>
+        public int RunDifficulty = 1;
+
+        /// <summary>当前局禁选系列：0 = 不禁，其余为 CardSeries 枚举值（1–14）。</summary>
+        public int RunBan;
+
+        /// <summary>当前局冒险起手套索引（0–12；无限年忽略，固定新春构筑）。</summary>
+        public int RunStarter;
+
         // ---- 当前局的续档 ----
         public int RunChapter;
         public int RunHp;
@@ -47,6 +59,9 @@ namespace Slime.Core
         /// 旧存档没有这一行，读出来是空列表，按全 0 级处理。
         /// </summary>
         public readonly List<int> RunDeckLevels = new List<int>();
+
+        /// <summary>与 RunDeck 一一对应的成长值（缺行按 0 处理）。</summary>
+        public readonly List<int> RunDeckGrowth = new List<int>();
 
         public readonly HashSet<int> DiscoveredCards = new HashSet<int>();
         public readonly HashSet<string> Unlocked = new HashSet<string>();
@@ -88,6 +103,7 @@ namespace Slime.Core
         {
             RunDeck.Clear();
             RunDeckLevels.Clear();
+            RunDeckGrowth.Clear();
             RunChapter = 1;
             RunHp = 0;
             RunHpMax = 0;
@@ -95,6 +111,9 @@ namespace Slime.Core
             RunFloor = 0;
             RunCardSeed = 0;
             RunMode = 0;
+            RunDifficulty = 1;
+            RunBan = 0;
+            RunStarter = 0;
         }
 
         // ---------------------------------------------------------- 序列化
@@ -102,7 +121,7 @@ namespace Slime.Core
         public string Serialize()
         {
             var sb = new StringBuilder();
-            sb.Append("v=6\n");
+            sb.Append("v=7\n");
             sb.Append("trophy=").Append(Trophy).Append('\n');
             sb.Append("runs=").Append(RunsPlayed).Append('\n');
             sb.Append("cleared=").Append(RunsCleared).Append('\n');
@@ -112,6 +131,10 @@ namespace Slime.Core
             sb.Append("bestfloor=").Append(BestFloor).Append('\n');
 
             sb.Append("runmode=").Append(RunMode).Append('\n');
+            sb.Append("difficultypref=").Append(DifficultyPref).Append('\n');
+            sb.Append("rundifficulty=").Append(RunDifficulty).Append('\n');
+            sb.Append("runban=").Append(RunBan).Append('\n');
+            sb.Append("runstarter=").Append(RunStarter).Append('\n');
             sb.Append("runchapter=").Append(RunChapter).Append('\n');
             sb.Append("runhp=").Append(RunHp).Append('\n');
             sb.Append("runhpmax=").Append(RunHpMax).Append('\n');
@@ -121,6 +144,7 @@ namespace Slime.Core
             sb.Append("festivalpref=").Append(FestivalPref).Append('\n');
             sb.Append("rundeck=").Append(string.Join(",", RunDeck.ConvertAll(i => i.ToString()).ToArray())).Append('\n');
             sb.Append("rundecklv=").Append(string.Join(",", RunDeckLevels.ConvertAll(i => i.ToString()).ToArray())).Append('\n');
+            sb.Append("rundeckgrowth=").Append(string.Join(",", RunDeckGrowth.ConvertAll(i => i.ToString()).ToArray())).Append('\n');
 
             sb.Append("cards=");
             bool first = true;
@@ -187,6 +211,10 @@ namespace Slime.Core
                     case "bestfloor": meta.BestFloor = Math.Max(0, ParseInt(value, 0)); break;
 
                     case "runmode": meta.RunMode = ParseInt(value, 0) == 1 ? 1 : 0; break;
+                    case "difficultypref": meta.DifficultyPref = DeckRules.ClampDifficulty(ParseInt(value, 1)); break;
+                    case "rundifficulty": meta.RunDifficulty = DeckRules.ClampDifficulty(ParseInt(value, 1)); break;
+                    case "runban": meta.RunBan = DeckRules.ClampBan(ParseInt(value, 0)); break;
+                    case "runstarter": meta.RunStarter = DeckRules.ClampStarter(ParseInt(value, 0)); break;
                     case "runchapter": meta.RunChapter = ParseInt(value, 0); break;
                     case "runhp": meta.RunHp = ParseInt(value, 0); break;
                     case "runhpmax": meta.RunHpMax = ParseInt(value, 0); break;
@@ -215,6 +243,19 @@ namespace Slime.Core
                             if (int.TryParse(piece, out level))
                             {
                                 meta.RunDeckLevels.Add(level);
+                            }
+                        }
+
+                        break;
+
+                    case "rundeckgrowth":
+                        meta.RunDeckGrowth.Clear();
+                        foreach (var piece in Split(value))
+                        {
+                            int growth;
+                            if (int.TryParse(piece, out growth))
+                            {
+                                meta.RunDeckGrowth.Add(Math.Max(0, Math.Min(CardInstance.GrowthCap, growth)));
                             }
                         }
 

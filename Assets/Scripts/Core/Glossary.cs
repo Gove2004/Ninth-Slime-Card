@@ -73,12 +73,41 @@ namespace Slime.Core
             new GlossaryEntry
             {
                 Key = "消耗", Name = "消耗", Group = GlossaryGroup.Rule, Status = StatusKind.None,
-                Text = "打出后不进弃牌堆，这一局不会再抽到。"
+                Text = "打出后不进弃牌堆，这一局不会再抽到。带「消耗」标记的牌打出即消耗；"
+                    + "本场被消耗的牌累计计入消耗数，能力牌自动消耗不计入。"
             },
             new GlossaryEntry
             {
                 Key = "能力", Name = "能力牌", Group = GlossaryGroup.Rule, Status = StatusKind.None,
                 Text = "打出后整场生效、不进弃牌堆。带「每回合」的效果会在每回合开始自动重放。"
+            },
+            new GlossaryEntry
+            {
+                Key = "成长", Name = "成长", Group = GlossaryGroup.Rule, Status = StatusKind.None,
+                Text = "带「成长」的牌每次打出后，这张牌的[数值1]永久 +N（最多 +30）。"
+                    + "只在本局有效；阵亡、放弃或通关后清零，新的一局从头成长。"
+            },
+            new GlossaryEntry
+            {
+                Key = "召唤", Name = "召唤", Group = GlossaryGroup.Rule, Status = StatusKind.None,
+                Text = "召唤物占 1 个召唤位，新的召唤立即替换旧的。你的回合结束时，它自动攻击敌方一次；"
+                    + "敌方的攻击会先打在它身上。"
+            },
+            new GlossaryEntry
+            {
+                Key = "挡刀", Name = "挡刀", Group = GlossaryGroup.Rule, Status = StatusKind.None,
+                Text = "敌方攻击召唤物时，溢出伤害不传给玩家；多段攻击逐段结算，召唤物倒下后剩余段数打向玩家。"
+                    + "非攻击意图不受影响。"
+            },
+            new GlossaryEntry
+            {
+                Key = "异闻 · 九世", Name = "异闻 · 九世", Group = GlossaryGroup.Rule, Status = StatusKind.None,
+                Text = "第二章首领层出现时，若牌组不超过 9 张，首领变为史莱姆九世。"
+            },
+            new GlossaryEntry
+            {
+                Key = "异闻 · 年兽", Name = "异闻 · 年兽", Group = GlossaryGroup.Rule, Status = StatusKind.None,
+                Text = "第三章首领层出现时，若持有金币不少于 150，首领变为年兽。"
             },
 
             // ---------------------------------------------------------- 增益
@@ -153,6 +182,12 @@ namespace Slime.Core
             {
                 Key = "致盲", Name = "致盲", Group = GlossaryGroup.Debuff, Status = StatusKind.Blind,
                 Text = "每回合少抽 1 张牌，每回合 -1。"
+            },
+            new GlossaryEntry
+            {
+                Key = "诅咒牌", Name = "诅咒牌", Group = GlossaryGroup.Debuff, Status = StatusKind.None,
+                Text = "不可打出的牌。回合结束时仍在手牌，每张使你失去 1 点生命；"
+                    + "可被「消耗」类效果消耗，也可在商店删除。"
             },
             new GlossaryEntry
             {

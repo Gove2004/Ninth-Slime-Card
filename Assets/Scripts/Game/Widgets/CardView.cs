@@ -60,7 +60,8 @@ namespace Slime.Game
             onClick = click;
 
             var def = inst.Def;
-            Color series = Theme.SeriesColor(def.Series);
+            Color series = AccentOf(def);
+            bool curse = def.Kind == CardKind.Curse;
 
             frame = Ui.Ticket("Card", parent, 16, CardFill(series, true), Theme.WithAlpha(series, 0.85f), 2, true);
             Root = frame.rectTransform;
@@ -133,7 +134,8 @@ namespace Slime.Game
             costBadge = Ui.Ticket("CostBadge", Root, 8, Theme.Ink, Theme.WithAlpha(series, 0.85f), 2);
             Ui.Fixed(costBadge.rectTransform, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(30f, -30f), new Vector2(62f, 62f));
 
-            costLabel = Ui.Label("CostText", costBadge.transform, def.Cost.ToString(), 34, Theme.Lighten(series, 0.45f), TextAlignmentOptions.Center);
+            costLabel = Ui.Label("CostText", costBadge.transform, curse ? "禁" : def.Cost.ToString(), 34,
+                Theme.Lighten(series, 0.45f), TextAlignmentOptions.Center);
             Ui.Stretch(costLabel.rectTransform, 0f, 0f, 0f, 0f);
 
             button = frame.gameObject.AddComponent<Button>();
@@ -335,12 +337,31 @@ namespace Slime.Game
             RefreshFrame(false);
         }
 
+        /// <summary>卡面主色：诅咒牌固定暗紫，其余取系列色。</summary>
+        private static Color AccentOf(CardDef def)
+        {
+            return def.Kind == CardKind.Curse
+                ? Theme.Darken(Theme.SeriesDark, 0.30f)
+                : Theme.SeriesColor(def.Series);
+        }
+
+        /// <summary>品质描边色：五档品质用卡框描边区分；诅咒牌固定暗紫框。</summary>
+        private static Color BorderColor(CardDef def)
+        {
+            return def.Kind == CardKind.Curse
+                ? Theme.Darken(Theme.SeriesDark, 0.15f)
+                : Theme.QualityColor(def.Rarity);
+        }
+
         /// <summary>拖动中/悬停时点亮边框，把"这张牌现在是活的"说清楚。</summary>
         private void RefreshFrame(bool drag)
         {
             var def = Instance.Def;
-            Color series = Theme.SeriesColor(def.Series);
-            Color border = drag || selected ? Theme.Lighten(series, 0.42f) : Theme.WithAlpha(series, affordable ? 0.85f : 0.35f);
+            Color series = AccentOf(def);
+            Color quality = BorderColor(def);
+            Color border = drag || selected
+                ? Theme.Lighten(quality, 0.35f)
+                : Theme.WithAlpha(quality, affordable ? 0.92f : 0.42f);
             int width = drag || selected ? 3 : 2;
             frame.sprite = SpriteForge.CutPanel(16, CardFill(series, true), border, width);
             frame.type = Image.Type.Sliced;
@@ -524,7 +545,9 @@ namespace Slime.Game
         private void Refresh()
         {
             var def = Instance.Def;
-            Color series = Theme.SeriesColor(def.Series);
+            Color series = AccentOf(def);
+            bool curse = def.Kind == CardKind.Curse;
+            Color quality = BorderColor(def);
 
             bool dim = dimmed;
             Color fill = CardFill(series, !dim);
@@ -538,10 +561,10 @@ namespace Slime.Game
                 fill = Theme.Lighten(fill, 0.14f);
             }
 
-            Color border = dim ? Theme.WithAlpha(series, 0.22f) : Theme.WithAlpha(series, affordable ? 0.85f : 0.35f);
+            Color border = dim ? Theme.WithAlpha(quality, 0.26f) : Theme.WithAlpha(quality, affordable ? 0.92f : 0.42f);
             if (selected)
             {
-                border = Theme.Lighten(series, 0.42f);
+                border = Theme.Lighten(quality, 0.35f);
             }
 
             frame.sprite = SpriteForge.CutPanel(16, fill, border, selected ? 3 : 2);
@@ -560,13 +583,21 @@ namespace Slime.Game
 
             seriesBar.color = dim ? Theme.Darken(series, 0.42f) : series;
 
-            costLabel.color = dim ? Theme.TextFaint : (affordable ? Theme.Lighten(series, 0.45f) : Theme.Danger);
+            costLabel.color = dim ? Theme.TextFaint
+                : (curse ? Theme.Lighten(Theme.SeriesDark, 0.45f)
+                    : (affordable ? Theme.Lighten(series, 0.45f) : Theme.Danger));
             nameLabel.color = dim ? Theme.TextFaint : Theme.Text;
             descLabel.color = dim ? Theme.TextFaint : Theme.WithAlpha(Theme.Text, 0.90f);
             divider.color = Theme.WithAlpha(series, dim ? 0.2f : 0.55f);
 
-            int cost = Instance.Cost;
-            string costText = cost.ToString();
+            // 描述按当前实例重算：成长/升级后的数值在每次刷新时都跟着变
+            string desc = Wrap(Instance.DisplayText, series);
+            if (descLabel.text != desc)
+            {
+                descLabel.text = desc;
+            }
+
+            string costText = curse ? "禁" : Instance.Cost.ToString();
             if (costLabel.text != costText)
             {
                 costLabel.text = costText;
