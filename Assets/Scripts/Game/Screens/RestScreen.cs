@@ -38,74 +38,110 @@ namespace Slime.Game
             int actual = Mathf.Min(heal, director.HpMax - director.Hp);
             bool full = actual <= 0;
 
-            // 血量读数贴顶左对齐：满血时换绿色，血红色在这一行读起来像
-            // 「你受伤了」，而「生命已满」恰恰是这一屏最好的消息。
-            var hpInfo = Ui.Label("HpInfo", body,
-                "当前生命 " + director.Hp + " / " + director.HpMax +
-                (resolved ? "" : full ? "　·　生命已满" : "　·　休息可回复 " + actual),
-                Theme.H3, full && !resolved ? Theme.Accent : Theme.Hp, TextAlignmentOptions.Left);
-            Ui.Fixed(hpInfo.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(4f, -16f), new Vector2(1100f, 44f));
+            BuildVitals(director, actual, full);
 
             if (resolved)
             {
-                var leave = BottomButton(body, "继 续 前 行", 0f, new Vector2(560f, 88f), Theme.AccentDeep);
+                var leave = BottomButton(body, "继 续 前 行", 0f, new Vector2(460f, 92f), true);
                 leave.onClick.AddListener(Leave);
                 return;
             }
 
-            // 两个选项做成左右分立的大卡：占画面主体，直接落场景——
-            // 篝火屏唯一的决策就是它们，不再挤在中央面板里。
-            BuildOption("Rest", full, "休 息", "回复 " + actual + " 点生命",
-                full ? "生命已满，休息不会有收益" : "火光能撑到天亮", Theme.Accent, OnRest);
-            BuildOption("Forge", true, "锻 造", "升级一张牌",
-                "数值提高，费用不变", Theme.Gold, OnForge);
+            BuildOption("Rest", !full, "歇 脚", "回 复 " + actual + " 点 生 命",
+                full ? "生命已满，休息不会有收益" : "火光能撑到天亮",
+                Theme.Accent, 0f, -206f, 1180f, OnRest);
+            BuildOption("Forge", true, "锻 造", "升 级 一 张 牌",
+                "数值提高，费用不变", Theme.Gold, 44f, -430f, 1080f, OnForge);
         }
 
-        /// <summary>一枚 460x330 的竖排选项卡，左右分立。</summary>
-        private void BuildOption(string name, bool enabled,
-            string title, string highlight, string note, Color accent, System.Action onClick)
-        {
-            const float w = 460f;
-            const float h = 330f;
+        // ---------------------------------------------------------------- 左上：生命读数
 
-            var card = Ui.Rounded(name, body, Theme.RadiusL,
-                Theme.WithAlpha(Theme.PanelRaised, 0.94f), Theme.WithAlpha(accent, enabled ? 0.7f : 0.25f), 2, true);
-            Ui.Fixed(card.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(name == "Rest" ? -300f : 300f, -30f), new Vector2(w, h));
+        private void BuildVitals(RunDirector director, int actual, bool full)
+        {
+            var cap = Ui.Label("HpCap", body, "生 命", Theme.Caption, Theme.TextFaint, TextAlignmentOptions.Left);
+            cap.characterSpacing = 5f;
+            Ui.Fixed(cap.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(4f, -16f), new Vector2(220f, 32f));
+
+            var hp = Ui.Label("HpValue", body, director.Hp + " / " + director.HpMax, 76,
+                full ? Theme.Accent : Theme.Paper, TextAlignmentOptions.Left);
+            hp.fontStyle = FontStyles.Bold;
+            Ui.Fixed(hp.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(0f, -52f), new Vector2(520f, 96f));
+
+            string hint = full ? "已 满" : "可 回 复 " + actual;
+            var note = Ui.Label("HpNote", body, hint, Theme.H4, full ? Theme.Accent : Theme.TextDim,
+                TextAlignmentOptions.Left);
+            note.characterSpacing = 3f;
+            Ui.Fixed(note.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(490f, -106f), new Vector2(420f, 40f));
+
+            var rule = Ui.Solid("HpRule", body, Theme.WithAlpha(Theme.Paper, 0.13f));
+            rule.raycastTarget = false;
+            Ui.Fixed(rule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(4f, -176f), new Vector2(1240f, 1f));
+        }
+
+        // ---------------------------------------------------------------- 选项卡：左色块大字 + 右文
+
+        private void BuildOption(string name, bool enabled, string title, string highlight, string note,
+            Color accent, float x, float top, float width, System.Action onClick)
+        {
+            const float h = 204f;
+
+            var face = Ui.Ticket(name, body, 18,
+                Theme.WithAlpha(enabled ? Theme.Panel : Theme.PanelSunken, 0.95f),
+                Theme.WithAlpha(enabled ? accent : Theme.Border, enabled ? 0.55f : 0.8f), 1, enabled);
+            Ui.Fixed(face.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(x, top), new Vector2(width, h));
+
+            // 左侧色块：一个字压满，作为这一项的图章
+            var block = Ui.Ticket("Block", face.transform, 12,
+                Theme.WithAlpha(enabled ? accent : Theme.Darken(accent, 0.65f), enabled ? 0.94f : 0.5f),
+                Color.clear, 0);
+            Ui.Fixed(block.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(20f, 0f), new Vector2(164f, 164f));
+
+            var glyph = Ui.Label("Glyph", block.transform, title.Substring(0, 1), 84,
+                enabled ? Theme.WithAlpha(Theme.Ink, 0.88f) : Theme.WithAlpha(Theme.Ink, 0.45f),
+                TextAlignmentOptions.Center);
+            glyph.fontStyle = FontStyles.Bold;
+            Ui.Stretch(glyph.rectTransform, 0f, 0f, 0f, 0f);
+
+            var t = Ui.Label("Title", face.transform, title, Theme.H2 - 4,
+                enabled ? Theme.Paper : Theme.TextFaint, TextAlignmentOptions.Left);
+            t.characterSpacing = 3f;
+            Ui.Fixed(t.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(228f, 40f), new Vector2(width - 280f, 58f));
+
+            var hl = Ui.Label("Highlight", face.transform, highlight, Theme.H4,
+                enabled ? accent : Theme.TextFaint, TextAlignmentOptions.Left);
+            hl.characterSpacing = 2f;
+            Ui.Fixed(hl.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(228f, -18f), new Vector2(width - 280f, 38f));
+
+            var n = Ui.Label("Note", face.transform, note, Theme.Body,
+                enabled ? Theme.TextDim : Theme.TextFaint, TextAlignmentOptions.Left);
+            Ui.Fixed(n.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(228f, -64f), new Vector2(width - 280f, 34f));
 
             if (enabled)
             {
-                var btn = card.gameObject.AddComponent<Button>();
-                btn.targetGraphic = card;
+                var btn = face.gameObject.AddComponent<Button>();
+                btn.targetGraphic = face;
+                var colors = btn.colors;
+                colors.normalColor = Color.white;
+                colors.highlightedColor = new Color(1.12f, 1.12f, 1.12f, 1f);
+                colors.pressedColor = new Color(0.84f, 0.84f, 0.84f, 1f);
+                colors.fadeDuration = 0.08f;
+                btn.colors = colors;
                 btn.onClick.AddListener(() =>
                 {
                     App.Audio.PlaySfx("ui_click");
-                    Tween.Punch(card.rectTransform, 0.06f, 0.2f);
+                    Tween.Punch(face.rectTransform, 0.06f, 0.2f);
                     onClick();
                 });
             }
-
-            var mark = Ui.Panel("Mark", card.transform, SpriteForge.Circle(96,
-                Theme.Darken(accent, 0.5f), Theme.Lighten(accent, 0.3f), 3), Color.white);
-            mark.raycastTarget = false;
-            Ui.Fixed(mark.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -64f), new Vector2(76f, 76f));
-
-            var t = Ui.Label("Title", card.transform, title, Theme.H2, enabled ? accent : Theme.TextFaint,
-                TextAlignmentOptions.Center);
-            Ui.Fixed(t.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -142f), new Vector2(w, 50f));
-
-            var hl = Ui.Label("Highlight", card.transform, highlight, Theme.H4,
-                enabled ? Theme.Text : Theme.TextFaint, TextAlignmentOptions.Center);
-            Ui.Fixed(hl.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -208f), new Vector2(w - 48f, 34f));
-
-            var n = Ui.Label("Note", card.transform, note, Theme.Body,
-                Theme.TextDim, TextAlignmentOptions.Center);
-            Ui.Fixed(n.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -254f), new Vector2(w - 48f, 30f));
         }
 
         private void OnRest()
@@ -119,7 +155,6 @@ namespace Slime.Game
 
         private void OnForge()
         {
-            App.Audio.PlaySfx("ui_click");
             resolved = true;
             ShowUpgradePicker();
         }
@@ -131,21 +166,26 @@ namespace Slime.Game
 
             var director = App.Director;
 
-            var title = Ui.Label("Pick", body, "选择一张牌升级", Theme.H3, Theme.Gold, TextAlignmentOptions.Left);
+            var title = Ui.Label("Pick", body, "选 择 一 张 牌 升 级", Theme.H3, Theme.Paper, TextAlignmentOptions.Left);
+            title.characterSpacing = 4f;
             Ui.Fixed(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(4f, -14f), new Vector2(900f, 44f));
+                new Vector2(4f, -12f), new Vector2(900f, 46f));
+
+            var mark = Ui.Solid("PickMark", body, Theme.Gold);
+            mark.raycastTarget = false;
+            Ui.Fixed(mark.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(4f, -62f), new Vector2(72f, 4f));
 
             RectTransform content;
             var scroll = Ui.VerticalScroll("List", body, out content);
-            // 滚动区底部必须让开「跳过」按钮（沉底一行），否则最后两行被按钮压住点不到
             Ui.Fixed(scroll.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -60f), new Vector2(1400f, 560f));
+                new Vector2(0f, 2f), new Vector2(1440f, 660f));
 
             for (int i = 0; i < director.Deck.Count; i++)
             {
                 var card = director.Deck[i];
                 bool maxed = card.Level > 0;
-                var row = BuildRow(content, card, maxed, i);
+                var row = BuildRow(content, card, maxed);
                 if (row != null)
                 {
                     int index = i;
@@ -165,34 +205,40 @@ namespace Slime.Game
                 }
             }
 
-            var skip = Ui.TextButton("Skip", body, "不升级，直接前进", Theme.Body, Theme.PanelRaised, Theme.TextDim, Leave);
+            var skip = Ui.GhostButton("Skip", body, "不 升 级 ，直 接 前 进", Theme.H3, Leave);
             Ui.Fixed(skip.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 56f), new Vector2(480f, 70f));
+                new Vector2(0f, -8f), new Vector2(460f, 74f));
         }
 
-        private RectTransform BuildRow(RectTransform parent, CardInstance card, bool maxed, int index)
+        private RectTransform BuildRow(RectTransform parent, CardInstance card, bool maxed)
         {
             Color series = Theme.SeriesColor(card.Def.Series);
 
-            var img = Ui.Rounded("Row", parent, Theme.RadiusM,
-                Theme.WithAlpha(Theme.Darken(series, 0.7f), 0.94f), Theme.WithAlpha(series, 0.5f), 1, true);
-            Ui.FixedSize(img.gameObject, 1400f, 64f);
-            img.color = maxed ? new Color(1f, 1f, 1f, 0.4f) : Color.white;
+            var img = Ui.Ticket("Row", parent, 10,
+                Theme.WithAlpha(Theme.Darken(series, 0.78f), maxed ? 0.45f : 0.92f),
+                Theme.WithAlpha(series, maxed ? 0.25f : 0.55f), 1, !maxed);
+            Ui.FixedSize(img.gameObject, 1420f, 68f);
 
-            var name = Ui.Label("Name", img.transform, card.Name + (maxed ? "（已升级）" : ""),
-                Theme.H4, Theme.Text, TextAlignmentOptions.Left);
+            // 左缘系列色竖条
+            var bar = Ui.Solid("SeriesBar", img.transform, maxed ? Theme.WithAlpha(series, 0.35f) : series);
+            bar.raycastTarget = false;
+            Ui.Fixed(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(0f, 0f), new Vector2(5f, 42f));
+
+            var cost = Ui.Label("Cost", img.transform, card.Cost.ToString(), Theme.H3,
+                maxed ? Theme.TextFaint : Theme.Lighten(series, 0.45f), TextAlignmentOptions.Center);
+            Ui.Fixed(cost.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(46f, 0f), new Vector2(48f, 42f));
+
+            var name = Ui.Label("Name", img.transform, card.Name + (maxed ? "　已 升 级" : ""),
+                Theme.H4, maxed ? Theme.TextFaint : Theme.Paper, TextAlignmentOptions.Left);
             Ui.Fixed(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(24f, 8f), new Vector2(420f, 28f));
+                new Vector2(86f, 12f), new Vector2(520f, 32f));
 
             var desc = Ui.Label("Desc", img.transform, card.DisplayText, Theme.Caption,
-                Theme.TextDim, TextAlignmentOptions.Left);
+                maxed ? Theme.TextFaint : Theme.TextDim, TextAlignmentOptions.Left);
             Ui.Fixed(desc.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(24f, -16f), new Vector2(1200f, 22f));
-
-            var cost = Ui.Label("Cost", img.transform, card.Cost.ToString(), Theme.H4,
-                Theme.Lighten(series, 0.4f), TextAlignmentOptions.Center);
-            Ui.Fixed(cost.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(-50f, 0f), new Vector2(52f, 34f));
+                new Vector2(86f, -18f), new Vector2(1280f, 24f));
 
             return img.rectTransform;
         }

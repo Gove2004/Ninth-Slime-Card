@@ -303,7 +303,7 @@ namespace Slime.Game
             Ui.Fixed(enemyNameLabel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(StageX, NameY), new Vector2(460f, 40f));
 
-            enemyHpBack = Ui.Rounded("EnemyHpBar", Root, 12, Theme.PanelSunken, Theme.WithAlpha(Theme.Danger, 0.55f), 2);
+            enemyHpBack = Ui.Ticket("EnemyHpBar", Root, 8, Theme.PanelSunken, Theme.WithAlpha(Theme.Danger, 0.45f), 1);
             Ui.Fixed(enemyHpBack.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(StageX, HpY), new Vector2(HpBarW, 30f));
 
@@ -347,8 +347,8 @@ namespace Slime.Game
         private void BuildTopBar()
         {
             // 左上：赛程牌——这一场是三幕九关廿七战里的哪一战，一眼要能看见
-            stageChipFill = Ui.Rounded("StageChip", Root, Theme.RadiusM,
-                Theme.WithAlpha(Theme.Panel, 0.92f), Theme.Border, 1);
+            stageChipFill = Ui.Ticket("StageChip", Root, 8,
+                Theme.WithAlpha(Theme.Ink, 0.86f), Theme.WithAlpha(Theme.Paper, 0.22f), 1);
             stageChip = stageChipFill.rectTransform;
             // 宽 520 是量出来的：章节名「第四章 · 混沌深渊」按 24 号排开要 240 往右，
             // 原来只有 430 宽、进度点又压在右半边，两者直接叠成一团。
@@ -372,8 +372,8 @@ namespace Slime.Game
             }
 
             // 中：回合胶囊
-            var capsule = Ui.Rounded("TurnCapsule", Root, Theme.RadiusM,
-                Theme.WithAlpha(Theme.Panel, 0.9f), Theme.Border, 1);
+            var capsule = Ui.Ticket("TurnCapsule", Root, 8,
+                Theme.WithAlpha(Theme.Ink, 0.72f), Theme.WithAlpha(Theme.Paper, 0.18f), 1);
             Ui.Fixed(capsule.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                 new Vector2(0f, -TopInset), new Vector2(420f, 54f));
 
@@ -402,12 +402,12 @@ namespace Slime.Game
             stageLabel.text = "第 " + (session.Floor + 1) + " 层" +
                               (session.IsBoss ? " · 首领" : session.IsElite ? " · 精英" : string.Empty);
 
-            Color border = session.IsBoss ? Theme.Danger : Theme.WithAlpha(accent, 0.55f);
-            stageChipFill.sprite = SpriteForge.Panel(Theme.RadiusM, Theme.WithAlpha(Theme.Panel, 0.92f), border, 1);
+            Color border = session.IsBoss ? Theme.Danger : Theme.WithAlpha(accent, 0.5f);
+            stageChipFill.sprite = SpriteForge.CutPanel(8, Theme.WithAlpha(Theme.Ink, 0.86f), border, 1);
             stageChipFill.type = Image.Type.Sliced;
             stageChipFill.color = Color.white;
 
-            stageLabel.color = session.IsBoss ? Theme.Danger : Theme.Text;
+            stageLabel.color = session.IsBoss ? Theme.Danger : Theme.Paper;
 
             // 小点表示本章进度：走到哪一层、还剩多少
             for (int i = 0; i < stagePips.Count; i++)
@@ -441,18 +441,23 @@ namespace Slime.Game
         private TextMeshProUGUI BuildPile(float x, float y, string caption)
         {
             // 牌堆 = 一小摞牌背 + 数量 + 名称，分踞左下 / 右下角
-            var pile = Ui.Rounded("Pile" + caption, Root, 12,
-                Theme.WithAlpha(Theme.PanelSunken, 0.92f), Theme.Border, 2);
+            var pile = Ui.Ticket("Pile" + caption, Root, 8,
+                Theme.WithAlpha(Theme.PanelSunken, 0.92f), Theme.WithAlpha(Theme.Paper, 0.18f), 1);
             Ui.Fixed(pile.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(x, y), new Vector2(104f, 118f));
+                new Vector2(x, y), new Vector2(108f, 132f));
 
-            var back = Ui.Panel("Back", pile.transform, null, Theme.WithAlpha(Theme.PanelRaised, 0.5f));
-            Ui.Fixed(back.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -12f), new Vector2(76f, 38f));
+            var back = Ui.Ticket("Back", pile.transform, 4, Theme.WithAlpha(Theme.PanelRaised, 0.5f), Color.clear, 0);
+            Ui.Fixed(back.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -8f), new Vector2(78f, 56f));
 
-            var count = Ui.Label("Count", pile.transform, "0", Theme.H3, Theme.Text, TextAlignmentOptions.Center);
-            Ui.Fixed(count.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 22f), new Vector2(90f, 40f));
+            var cap = Ui.Label("Cap", pile.transform, caption, Theme.Caption, Theme.TextDim, TextAlignmentOptions.Center);
+            cap.characterSpacing = 3f;
+            Ui.Fixed(cap.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -8f), new Vector2(96f, 26f));
+
+            var count = Ui.Label("Count", pile.transform, "0", Theme.H2, Theme.Paper, TextAlignmentOptions.Center);
+            Ui.Fixed(count.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, -12f), new Vector2(90f, 54f));
 
             return count;
         }
@@ -492,7 +497,7 @@ namespace Slime.Game
             Ui.Fixed(nameLabel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(-StageX, NameY), new Vector2(460f, 40f));
 
-            var hpBack = Ui.Rounded("HpBar", Root, 10, Theme.PanelSunken, Theme.WithAlpha(Theme.Danger, 0.5f), 2);
+            var hpBack = Ui.Ticket("HpBar", Root, 8, Theme.PanelSunken, Theme.WithAlpha(Theme.Danger, 0.45f), 1);
             Ui.Fixed(hpBack.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(-StageX, HpY), new Vector2(HpBarW, 30f));
 
@@ -565,8 +570,8 @@ namespace Slime.Game
         {
             handRoot = Ui.Node("Hand", Root);
 
-            // 结束回合：贴右缘、垂直居中偏下，实心亮色块；可用性改用整体明暗表达。
-            endTurnImage = Ui.Rounded("EndTurn", Root, Theme.RadiusM, Theme.AccentDeep, Theme.Accent, 3, true);
+            // 结束回合：贴右缘、垂直居中偏下，纸白实心块墨字；可用性改用整体明暗表达。
+            endTurnImage = Ui.Ticket("EndTurn", Root, 12, Theme.Paper, Theme.Paper, 0, true);
 
             Ui.Fixed(endTurnImage.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(EndTurnX, EndTurnY), new Vector2(264f, 78f));
@@ -575,8 +580,10 @@ namespace Slime.Game
             endTurnButton.targetGraphic = endTurnImage;
             endTurnButton.onClick.AddListener(OnEndTurnClicked);
 
-            endTurnLabel = Ui.Label("EndTurnLabel", endTurnImage.transform, "结束回合", Theme.H3,
-                Theme.BgDeep, TextAlignmentOptions.Center);
+            endTurnLabel = Ui.Label("EndTurnLabel", endTurnImage.transform, "结 束 回 合", Theme.H3,
+                Theme.Ink, TextAlignmentOptions.Center);
+            endTurnLabel.fontStyle = FontStyles.Bold;
+            endTurnLabel.characterSpacing = 2f;
             Ui.Stretch(endTurnLabel.rectTransform, 0f, 0f, 0f, 0f);
 
             // 手牌出空时，提示语正好落在出牌区的位置上——那块地方空着总得说明它为什么空
@@ -600,17 +607,17 @@ namespace Slime.Game
             Ui.Fixed(dropZone, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, ZoneY), new Vector2(ZoneW, ZoneH));
 
-            dropZoneFill = Ui.Rounded("ZoneFill", dropZone, 26,
-                Theme.WithAlpha(Theme.AccentDeep, 0.18f), Theme.WithAlpha(Theme.Accent, 0.55f), 3);
+            dropZoneFill = Ui.Ticket("ZoneFill", dropZone, 18,
+                Theme.WithAlpha(Theme.AccentDeep, 0.18f), Theme.WithAlpha(Theme.Accent, 0.55f), 2);
             Ui.Stretch(dropZoneFill.rectTransform, 0f, 0f, 0f, 0f);
 
-            // 内圈虚线感的细边框，强化"这是一个投放口"
-            dropZoneBorderImage = Ui.Rounded("ZoneInner", dropZone, 20,
-                Theme.WithAlpha(Theme.PanelSunken, 0.10f), Theme.WithAlpha(Theme.Accent, 0.30f), 1);
+            // 内圈细边线，强化"这是一个投放口"
+            dropZoneBorderImage = Ui.Ticket("ZoneInner", dropZone, 12,
+                Theme.WithAlpha(Theme.PanelSunken, 0.08f), Theme.WithAlpha(Theme.Accent, 0.26f), 1);
             Ui.Stretch(dropZoneBorderImage.rectTransform, 12f, 12f, 12f, 12f);
 
             dropZoneLabel = Ui.Label("ZoneLabel", dropZone, "拖 到 此 处 打 出", Theme.H3,
-                Theme.Text, TextAlignmentOptions.Center);
+                Theme.Paper, TextAlignmentOptions.Center);
             Ui.Fixed(dropZoneLabel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, -16f), new Vector2(ZoneW - 80f, 40f));
 
@@ -642,17 +649,17 @@ namespace Slime.Game
 
             var fill = Theme.WithAlpha(Theme.AccentDeep, 0.18f);
             var border = Theme.WithAlpha(Theme.Accent, 0.55f);
-            dropZoneFill.sprite = SpriteForge.Panel(26, fill, border, 3);
+            dropZoneFill.sprite = SpriteForge.CutPanel(18, fill, border, 2);
             dropZoneFill.type = Image.Type.Sliced;
             dropZoneFill.color = Color.white;
 
-            dropZoneBorderImage.sprite = SpriteForge.Panel(20,
-                Theme.WithAlpha(Theme.PanelSunken, 0.10f), Theme.WithAlpha(Theme.Accent, 0.30f), 1);
+            dropZoneBorderImage.sprite = SpriteForge.CutPanel(12,
+                Theme.WithAlpha(Theme.PanelSunken, 0.08f), Theme.WithAlpha(Theme.Accent, 0.26f), 1);
             dropZoneBorderImage.type = Image.Type.Sliced;
             dropZoneBorderImage.color = Color.white;
 
             dropZoneLabel.text = "拖 到 此 处 打 出";
-            dropZoneLabel.color = Theme.Text;
+            dropZoneLabel.color = Theme.Paper;
 
             // 入场：从 0.94 倍弹到 1 倍，配合整体缩放做一个"展开"感
             dropZone.localScale = Vector3.one * 0.94f;
@@ -701,7 +708,7 @@ namespace Slime.Game
                 ? Theme.WithAlpha(Theme.Danger, 0.95f)
                 : (inside ? Theme.Gold : Theme.WithAlpha(Theme.Accent, 0.55f));
 
-            dropZoneFill.sprite = SpriteForge.Panel(26, fill, border, inside || blocked ? 4 : 3);
+            dropZoneFill.sprite = SpriteForge.CutPanel(18, fill, border, inside || blocked ? 3 : 2);
             dropZoneFill.type = Image.Type.Sliced;
             dropZoneFill.color = Color.white;
 
@@ -722,7 +729,7 @@ namespace Slime.Game
             else
             {
                 dropZoneLabel.text = "拖 到 此 处 打 出";
-                dropZoneLabel.color = Theme.Text;
+                dropZoneLabel.color = Theme.Paper;
             }
         }
 
@@ -744,13 +751,13 @@ namespace Slime.Game
                 if (dropZoneLabel != null)
                 {
                     dropZoneLabel.text = "拖 到 此 处 打 出";
-                    dropZoneLabel.color = Theme.Text;
+                    dropZoneLabel.color = Theme.Paper;
                 }
 
                 if (dropZoneFill != null)
                 {
-                    dropZoneFill.sprite = SpriteForge.Panel(26,
-                        Theme.WithAlpha(Theme.AccentDeep, 0.18f), Theme.WithAlpha(Theme.Accent, 0.55f), 3);
+                    dropZoneFill.sprite = SpriteForge.CutPanel(18,
+                        Theme.WithAlpha(Theme.AccentDeep, 0.18f), Theme.WithAlpha(Theme.Accent, 0.55f), 2);
                     dropZoneFill.color = Color.white;
                 }
             }
@@ -1072,8 +1079,8 @@ namespace Slime.Game
             dropZone.localScale = Vector3.one * 0.94f;
             Tween.Scale(dropZone, 0.94f, 1f, 0.2f, Easing.OutBack);
 
-            dropZoneFill.sprite = SpriteForge.Panel(26,
-                Theme.WithAlpha(Theme.Gold, 0.22f), Theme.WithAlpha(Theme.Gold, 0.9f), 3);
+            dropZoneFill.sprite = SpriteForge.CutPanel(18,
+                Theme.WithAlpha(Theme.Gold, 0.2f), Theme.WithAlpha(Theme.Gold, 0.9f), 3);
             dropZoneFill.type = Image.Type.Sliced;
             dropZoneFill.color = Color.white;
 
@@ -1190,8 +1197,8 @@ namespace Slime.Game
             // 回合胶囊是状态信息不是敌人属性：字色统一正文白，
             // 只有「敌方行动中」这一种情况用暖色提醒「轮不到你」。
             turnLabel.color = session.Phase == BattlePhase.EnemyTurn
-                ? Theme.Lighten(Theme.SeriesBlade, 0.25f)
-                : Theme.Text;
+                ? Theme.Lighten(Theme.SeriesBlade, 0.3f)
+                : Theme.Paper;
         }
 
         private void RefreshHand()
@@ -1316,11 +1323,11 @@ namespace Slime.Game
         {
             bool on = !busy && session.Phase == BattlePhase.PlayerTurn && !session.Finished;
             endTurnButton.interactable = on;
-            endTurnLabel.color = on ? Theme.BgDeep : Theme.TextFaint;
+            endTurnLabel.color = on ? Theme.Ink : Theme.TextFaint;
 
-            var fill = on ? Theme.AccentDeep : Theme.PanelRaised;
-            var border = on ? Theme.Accent : Theme.Border;
-            endTurnImage.sprite = SpriteForge.Panel(Theme.RadiusM, fill, border, 3);
+            var fill = on ? Theme.Paper : Theme.WithAlpha(Theme.PanelRaised, 0.92f);
+            var border = on ? Theme.Paper : Theme.WithAlpha(Theme.Paper, 0.16f);
+            endTurnImage.sprite = SpriteForge.CutPanel(12, fill, border, on ? 0 : 1);
             endTurnImage.type = Image.Type.Sliced;
             endTurnImage.color = Color.white;
         }
@@ -1378,9 +1385,9 @@ namespace Slime.Game
         /// </summary>
         private void MakeChip(RectTransform row, string text, Color color, ref float x, float y, StatusKind kind)
         {
-            int width = Mathf.Clamp(22 + text.Length * 15, 76, 300);
-            var chip = Ui.Rounded("Chip", row, 10,
-                Theme.WithAlpha(Theme.Darken(color, 0.66f), 0.92f), Theme.WithAlpha(color, 0.7f), 1, true);
+            int width = Mathf.Clamp(24 + text.Length * 15, 76, 300);
+            var chip = Ui.Ticket("Chip", row, 6,
+                Theme.WithAlpha(Theme.Darken(color, 0.72f), 0.92f), Theme.WithAlpha(color, 0.65f), 1, true);
             // 锚在父节点中心，x 先按累加宽度摆放，最后统一左移一半做整体居中
             Ui.Fixed(chip.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(x + width * 0.5f, y), new Vector2(width, 32f));
@@ -1452,21 +1459,21 @@ namespace Slime.Game
             float y = 0f;
             for (int i = 0; i < items.Count && i < 8; i++)
             {
-                int width = Mathf.Clamp(24 + items[i].Key.Length * 14, 90, 240);
+                int width = Mathf.Clamp(30 + items[i].Key.Length * 21, 104, 280);
                 if (x > 0f && x + width > 380f)
                 {
                     x = 0f;
-                    y -= 36f;
+                    y -= 42f;
                 }
 
-                var chip = Ui.Rounded("Buff", row, 9,
-                    Theme.WithAlpha(Theme.Darken(items[i].Value, 0.66f), 0.92f), Theme.WithAlpha(items[i].Value, 0.65f), 1);
+                var chip = Ui.Ticket("Buff", row, 6,
+                    Theme.WithAlpha(Theme.Darken(items[i].Value, 0.72f), 0.92f), Theme.WithAlpha(items[i].Value, 0.6f), 1);
                 Ui.Fixed(chip.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(x, y), new Vector2(width, 28f));
+                    new Vector2(x, y), new Vector2(width, 36f));
 
-                var label = Ui.Label("BuffText", chip.transform, items[i].Key, 13,
-                    Theme.Lighten(items[i].Value, 0.35f), TextAlignmentOptions.Center);
-                Ui.Stretch(label.rectTransform, 5f, 1f, 5f, 1f);
+                var label = Ui.Label("BuffText", chip.transform, items[i].Key, 20,
+                    Theme.Lighten(items[i].Value, 0.4f), TextAlignmentOptions.Center);
+                Ui.Stretch(label.rectTransform, 6f, 1f, 6f, 1f);
 
                 x += width + 8f;
             }

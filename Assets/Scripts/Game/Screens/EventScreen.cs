@@ -432,40 +432,53 @@ namespace Slime.Game
                 return;
             }
 
-            // 叙述直接落场景：左对齐 + 左侧一道竖线，不再装面板框——
-            // 三段中文居中排下来右端参差像没对齐过的表格，框只会把「读故事」变成「读表单」。
-            var text = Ui.Label("Body", body, encounter.Body, Theme.H4,
-                Theme.Text, TextAlignmentOptions.Left);
-            text.enableWordWrapping = true;
-            Ui.Fixed(text.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(36f, -18f), new Vector2(1320f, 120f));
+            // 叙述落场景左缘，左侧一道强调竖线定住段落；不用面板包框
+            const float textW = 1460f;
+            float narrH = Mathf.Max(44f, Ui.MeasureTextHeight(encounter.Body, textW, Theme.H3));
 
-            var mark = Ui.Solid("Mark", body, Theme.WithAlpha(Theme.SeriesDark, 0.9f));
+            var text = Ui.Label("Body", body, encounter.Body, Theme.H3,
+                Theme.Paper, TextAlignmentOptions.TopLeft);
+            text.enableWordWrapping = true;
+            text.lineSpacing = 8f;
+            Ui.Fixed(text.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(32f, -14f), new Vector2(textW, narrH + 8f));
+
+            var mark = Ui.Solid("Mark", body, Theme.WithAlpha(Theme.SeriesDark, 0.95f));
+            mark.raycastTarget = false;
             Ui.Fixed(mark.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(0f, -22f), new Vector2(5f, 104f));
+                new Vector2(0f, -16f), new Vector2(5f, narrH - 4f));
 
             if (receipt != null)
             {
+                float receiptTop = -(narrH + 74f);
                 var result = Ui.Label("Result", body, receipt, Theme.H3,
-                    Theme.Text, TextAlignmentOptions.Left);
+                    Theme.Paper, TextAlignmentOptions.TopLeft);
                 result.enableWordWrapping = true;
-                Ui.Fixed(result.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                    new Vector2(-300f, 40f), new Vector2(1320f, 160f));
+                result.lineSpacing = 6f;
+                float h = Mathf.Max(44f, Ui.MeasureTextHeight(receipt, textW, Theme.H3));
+                Ui.Fixed(result.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                    new Vector2(32f, receiptTop), new Vector2(textW, h + 8f));
                 Tween.FadeIn(result, 0.3f, 0.05f, 0f, 1f);
 
-                var leave = BottomButton(body, "继 续 前 行", 0f, new Vector2(560f, 88f), Theme.AccentDeep);
+                var bar = Ui.Solid("ResultBar", body, Theme.Seal);
+                bar.raycastTarget = false;
+                Ui.Fixed(bar.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                    new Vector2(0f, receiptTop - 4f), new Vector2(5f, h - 4f));
+
+                var leave = BottomButton(body, "继 续 前 行", 0f, new Vector2(460f, 92f), true);
                 leave.onClick.AddListener(Leave);
                 return;
             }
 
-            buildChoices();
+            buildChoices(narrH);
         }
 
-        private void buildChoices()
+        private void buildChoices(float narrH)
         {
-            // 选项行从叙述下方起排：宽 1320 高 122，占满画面主体。
-            const float step = 138f;
-            const float top = -176f;
+            const float step = 140f;
+            const float rowH = 120f;
+            const float width = 1460f;
+            float top = -(narrH + 76f);
 
             for (int i = 0; i < encounter.Choices.Count; i++)
             {
@@ -473,11 +486,12 @@ namespace Slime.Game
                 string blocked = choice.Blocked != null ? choice.Blocked() : null;
                 bool enabled = blocked == null;
 
-                var row = Ui.Rounded("Choice", body, Theme.RadiusM,
-                    Theme.WithAlpha(enabled ? Theme.PanelRaised : Theme.PanelSunken, 0.92f),
-                    Theme.WithAlpha(enabled ? Theme.SeriesDark : Theme.Border, enabled ? 0.6f : 0.3f), 1, true);
-                Ui.Fixed(row.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                    new Vector2(0f, top - step * i), new Vector2(1320f, 122f));
+                var row = Ui.Ticket("Choice", body, 14,
+                    Theme.WithAlpha(enabled ? Theme.Panel : Theme.PanelSunken, 0.94f),
+                    Theme.WithAlpha(enabled ? Theme.SeriesDark : Theme.Border, enabled ? 0.55f : 0.75f),
+                    1, enabled);
+                Ui.Fixed(row.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                    new Vector2(0f, top - step * i), new Vector2(width, rowH));
 
                 var btn = row.gameObject.AddComponent<Button>();
                 btn.targetGraphic = row;
@@ -486,27 +500,41 @@ namespace Slime.Game
                 int index = i;
                 btn.onClick.AddListener(() => onChoose(index));
 
-                // 竖条标出「这一整块都是按钮」，比整块淡色底更容易扫读。
+                // 竖条 + 序号标出「这一整块都是按钮」
                 var accent = Ui.Solid("Accent", row.transform, enabled ? Theme.SeriesDark : Theme.Border);
+                accent.raycastTarget = false;
                 Ui.Fixed(accent.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(0f, 0f), new Vector2(5f, 72f));
+                    new Vector2(0f, 0f), new Vector2(6f, 72f));
+
+                var num = Ui.Label("Num", row.transform, "0" + (i + 1), 42,
+                    enabled ? Theme.WithAlpha(Theme.Lighten(Theme.SeriesDark, 0.25f), 0.95f) : Theme.TextFaint,
+                    TextAlignmentOptions.Left);
+                num.fontStyle = FontStyles.Bold;
+                Ui.Fixed(num.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                    new Vector2(36f, 0f), new Vector2(84f, 52f));
 
                 var caption = Ui.Label("Caption", row.transform,
                     choice.Caption + (enabled ? string.Empty : "（" + blocked + "）"),
-                    Theme.H3, enabled ? Theme.Text : Theme.TextFaint, TextAlignmentOptions.Left);
+                    Theme.H3, enabled ? Theme.Paper : Theme.TextFaint, TextAlignmentOptions.Left);
+                caption.characterSpacing = 2f;
                 Ui.Fixed(caption.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(40f, 26f), new Vector2(1200f, 38f));
+                    new Vector2(128f, 22f), new Vector2(width - 220f, 44f));
 
                 var detail = Ui.Label("Detail", row.transform, choice.Detail, Theme.Body,
                     enabled ? Theme.TextDim : Theme.TextFaint, TextAlignmentOptions.Left);
                 Ui.Fixed(detail.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(40f, -22f), new Vector2(1200f, 32f));
+                    new Vector2(128f, -26f), new Vector2(width - 220f, 34f));
 
                 if (enabled)
                 {
+                    var arrow = Ui.Label("Arrow", row.transform, "→", Theme.H2,
+                        Theme.WithAlpha(Theme.Paper, 0.55f), TextAlignmentOptions.Right);
+                    Ui.Fixed(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                        new Vector2(-36f, 0f), new Vector2(56f, 48f));
+
                     var rt = row.rectTransform;
-                    rt.localScale = Vector3.one * 0.96f;
-                    Tween.Scale(rt, 0.96f, 1f, 0.26f, Easing.OutBack, null, 0.05f * i);
+                    rt.localScale = Vector3.one * 0.97f;
+                    Tween.Scale(rt, 0.97f, 1f, 0.26f, Easing.OutBack, null, 0.05f * i);
                 }
             }
         }

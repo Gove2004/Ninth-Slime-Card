@@ -95,6 +95,43 @@ namespace Slime.Game
             return img;
         }
 
+        /// <summary>切角票券形底板。全项目的主要承载形状，取代圆角卡片。</summary>
+        public static Image Ticket(string name, Transform parent, int cut, Color fill, Color border, int borderWidth, bool raycast = false)
+        {
+            var img = Panel(name, parent, SpriteForge.CutPanel(cut, fill, border, borderWidth), Color.white);
+            img.type = Image.Type.Sliced;
+            img.raycastTarget = raycast;
+            return img;
+        }
+
+        /// <summary>把中文排成竖列：去掉空白后逐字换行，用于侧边竖排标题。</summary>
+        public static string Vert(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return string.Empty;
+            }
+
+            var sb = new System.Text.StringBuilder(text.Length * 2);
+            for (int i = 0; i < text.Length; i++)
+            {
+                char c = text[i];
+                if (char.IsWhiteSpace(c))
+                {
+                    continue;
+                }
+
+                if (sb.Length > 0)
+                {
+                    sb.Append('\n');
+                }
+
+                sb.Append(c);
+            }
+
+            return sb.ToString();
+        }
+
         public static Image Solid(string name, Transform parent, Color color, bool raycast = false)
         {
             var img = Panel(name, parent, White, color);
@@ -165,8 +202,8 @@ namespace Slime.Game
 
         public static Button TextButton(string name, Transform parent, string caption, int fontSize, Color fill, Color textColor, Action onClick)
         {
-            // 扁平底：纯色圆角 + 一圈亮边。层级靠 fill 深浅表达，不靠贴图质感。
-            Image img = Rounded(name, parent, Theme.RadiusM, fill, Theme.Lighten(fill, 0.18f), 2, true);
+            // 切角票券底 + 一圈亮边。层级靠 fill 明度与面积表达，不做浮雕贴图。
+            Image img = Ticket(name, parent, 10, fill, Theme.WithAlpha(Theme.Lighten(fill, 0.24f), 0.9f), 2, true);
             var btn = img.gameObject.AddComponent<Button>();
             AttachClickFeedback(btn, img, onClick);
 
@@ -182,12 +219,12 @@ namespace Slime.Game
         /// </summary>
         public static Button GhostButton(string name, Transform parent, string caption, int fontSize, Action onClick)
         {
-            var img = Rounded(name, parent, Theme.RadiusM,
-                Theme.WithAlpha(Theme.PanelRaised, 0.92f), Theme.Border, 1, true);
+            var img = Ticket(name, parent, 10,
+                Theme.WithAlpha(Theme.Ink, 0.58f), Theme.WithAlpha(Theme.Paper, 0.28f), 1, true);
             var btn = img.gameObject.AddComponent<Button>();
             AttachClickFeedback(btn, img, onClick);
 
-            var label = Label("Caption", img.transform, caption, fontSize, Theme.TextDim, TextAlignmentOptions.Center);
+            var label = Label("Caption", img.transform, caption, fontSize, Theme.WithAlpha(Theme.Paper, 0.92f), TextAlignmentOptions.Center);
             label.margin = new Vector4(12f, 0f, 12f, 0f);
             label.characterSpacing = 2f;
             return btn;
@@ -203,22 +240,22 @@ namespace Slime.Game
             img.raycastTarget = true;
             var btn = img.gameObject.AddComponent<Button>();
 
-            var label = Label("Caption", img.transform, caption, fontSize, Theme.TextDim, TextAlignmentOptions.Center);
+            var label = Label("Caption", img.transform, caption, fontSize, Theme.WithAlpha(Theme.Paper, 0.80f), TextAlignmentOptions.Center);
             label.characterSpacing = 3f;
             Ui.Anchor(label.rectTransform,
                 new Vector2(0f, 0f), new Vector2(1f, 1f),
                 new Vector2(8f, 10f), new Vector2(-8f, -6f));
 
             // 悬停指示线：Button 的颜色过渡直接乘在线上（normal 亮 35%，hover 100%）
-            var line = Solid("Line", img.transform, Theme.TextDim);
+            var line = Solid("Line", img.transform, Theme.Paper);
             var lineRt = line.rectTransform;
-            lineRt.anchorMin = new Vector2(0.18f, 0f);
-            lineRt.anchorMax = new Vector2(0.82f, 0f);
+            lineRt.anchorMin = new Vector2(0.08f, 0f);
+            lineRt.anchorMax = new Vector2(0.92f, 0f);
             lineRt.pivot = new Vector2(0.5f, 0f);
-            lineRt.sizeDelta = new Vector2(0f, 3f);
+            lineRt.sizeDelta = new Vector2(0f, 2f);
 
             var colors = btn.colors;
-            colors.normalColor = new Color(1f, 1f, 1f, 0.35f);
+            colors.normalColor = new Color(1f, 1f, 1f, 0.28f);
             colors.highlightedColor = new Color(1f, 1f, 1f, 1f);
             colors.pressedColor = new Color(1f, 1f, 1f, 1f);
             colors.fadeDuration = 0.12f;
@@ -244,12 +281,11 @@ namespace Slime.Game
         /// </summary>
         public static Button PrimaryButton(string name, Transform parent, string caption, int fontSize, Action onClick)
         {
-            Image img = Rounded(name, parent, Theme.RadiusM, Theme.Gold, Theme.Lighten(Theme.Gold, 0.32f), 2, true);
+            Image img = Ticket(name, parent, 14, Theme.Paper, Theme.Paper, 0, true);
             var btn = img.gameObject.AddComponent<Button>();
             AttachClickFeedback(btn, img, onClick);
-            fontSize += 4;
 
-            var label = Label("Caption", img.transform, caption, fontSize, Theme.Darken(Theme.Gold, 0.72f), TextAlignmentOptions.Center);
+            var label = Label("Caption", img.transform, caption, fontSize, Theme.Ink, TextAlignmentOptions.Center);
             label.margin = new Vector4(16f, 0f, 16f, 0f);
             label.characterSpacing = 4f;
             label.fontStyle = FontStyles.Bold;

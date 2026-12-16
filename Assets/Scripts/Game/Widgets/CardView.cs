@@ -62,7 +62,7 @@ namespace Slime.Game
             var def = inst.Def;
             Color series = Theme.SeriesColor(def.Series);
 
-            frame = Ui.Rounded("Card", parent, 18, CardFill(series, true), Theme.WithAlpha(series, 0.85f), 3, true);
+            frame = Ui.Ticket("Card", parent, 16, CardFill(series, true), Theme.WithAlpha(series, 0.85f), 2, true);
             Root = frame.rectTransform;
             Ui.Fixed(Root, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(W, H));
 
@@ -99,20 +99,19 @@ namespace Slime.Game
 
             Ui.Fixed(artImage.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(coverW, coverH));
 
-            // 顶部系列色条：压在插画最上缘，保留系列识别
-            seriesBar = Ui.Panel("SeriesBar", Root, SpriteForge.Panel(9, series, Theme.Lighten(series, 0.3f), 1), Color.white);
-            seriesBar.type = Image.Type.Sliced;
-            Ui.Fixed(seriesBar.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(W - 20f, 7f));
+            // 顶部系列色条：一条平涂色线压在插画上缘，保留系列识别
+            seriesBar = Ui.Panel("SeriesBar", Root, SpriteForge.Solid(), series);
+            Ui.Fixed(seriesBar.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -10f), new Vector2(W - 36f, 5f));
 
             // 底部渐变压暗，保证卡名与描述在亮底插画上也读得清
             var scrim = Ui.Panel("Scrim", Root, SpriteForge.Scrim(32, 256, Theme.Darken(series, 0.9f), 0f, 0.97f), Color.white);
             Ui.Fixed(scrim.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
                 new Vector2(0f, 0f), new Vector2(W - 6f, H * 0.60f));
 
-            divider = Ui.Panel("Divider", Root, SpriteForge.Panel(2, Theme.WithAlpha(series, 0.55f), Color.clear, 0), Color.white);
-            Ui.Fixed(divider.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 74f), new Vector2(W - 64f, 2f));
+            divider = Ui.Panel("Divider", Root, SpriteForge.Solid(), Theme.WithAlpha(series, 0.75f));
+            Ui.Fixed(divider.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 72f), new Vector2(38f, 2f));
 
-            nameLabel = Ui.Label("Name", Root, def.Name, 28, Theme.Text, TextAlignmentOptions.Center);
+            nameLabel = Ui.Label("Name", Root, def.Name, 28, Theme.Paper, TextAlignmentOptions.Center);
             Ui.Fixed(nameLabel.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 80f), new Vector2(W - 20f, 34f));
 
             // 用实例文本而不是模板文本：牌升级后卡面数值必须跟着变，
@@ -130,12 +129,12 @@ namespace Slime.Game
             descLabel.fontSizeMin = 15f;
             descLabel.fontSizeMax = Theme.CardText;
 
-            // 费用徽章（左上）：六边宝石压在插画上，加深色外圈拉开层次
-            costBadge = Ui.Panel("CostBadge", Root, SpriteForge.Gem(72, series, Theme.Darken(Theme.BgDeep, 0.1f)), Color.white);
-            Ui.Fixed(costBadge.rectTransform, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(38f, -44f), new Vector2(68f, 68f));
+            // 费用角签（左上）：墨色切角小方牌压着一枚系列色数字，像贴上去的价签
+            costBadge = Ui.Ticket("CostBadge", Root, 8, Theme.Ink, Theme.WithAlpha(series, 0.85f), 2);
+            Ui.Fixed(costBadge.rectTransform, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(30f, -30f), new Vector2(62f, 62f));
 
-            costLabel = Ui.Label("CostText", costBadge.transform, def.Cost.ToString(), 32, Theme.Lighten(series, 0.45f), TextAlignmentOptions.Center);
-            Ui.Stretch(costLabel.rectTransform, 0f, 1f, 0f, 0f);
+            costLabel = Ui.Label("CostText", costBadge.transform, def.Cost.ToString(), 34, Theme.Lighten(series, 0.45f), TextAlignmentOptions.Center);
+            Ui.Stretch(costLabel.rectTransform, 0f, 0f, 0f, 0f);
 
             button = frame.gameObject.AddComponent<Button>();
             button.targetGraphic = frame;
@@ -342,8 +341,8 @@ namespace Slime.Game
             var def = Instance.Def;
             Color series = Theme.SeriesColor(def.Series);
             Color border = drag || selected ? Theme.Lighten(series, 0.42f) : Theme.WithAlpha(series, affordable ? 0.85f : 0.35f);
-            int width = drag || selected ? 4 : 3;
-            frame.sprite = SpriteForge.Panel(18, CardFill(series, true), border, width);
+            int width = drag || selected ? 3 : 2;
+            frame.sprite = SpriteForge.CutPanel(16, CardFill(series, true), border, width);
             frame.type = Image.Type.Sliced;
             frame.color = Color.white;
         }
@@ -545,12 +544,13 @@ namespace Slime.Game
                 border = Theme.Lighten(series, 0.42f);
             }
 
-            frame.sprite = SpriteForge.Panel(18, fill, border, selected ? 4 : 3);
+            frame.sprite = SpriteForge.CutPanel(16, fill, border, selected ? 3 : 2);
             frame.type = Image.Type.Sliced;
             frame.color = Color.white;
 
-            Color gemColor = dim || !affordable ? Theme.Darken(series, 0.45f) : series;
-            costBadge.sprite = SpriteForge.Gem(72, gemColor, Theme.Darken(Theme.BgDeep, 0.1f));
+            costBadge.sprite = SpriteForge.CutPanel(8, Theme.Ink,
+                Theme.WithAlpha(series, dim ? 0.30f : (affordable ? 0.92f : 0.40f)), 2);
+            costBadge.type = Image.Type.Sliced;
             costBadge.color = Color.white;
 
             // 满幅插画：不可用时整体压暗，而不是变灰块
@@ -558,12 +558,9 @@ namespace Slime.Game
                 ? new Color(0.45f, 0.45f, 0.50f, 1f)
                 : Color.white;
 
-            seriesBar.sprite = SpriteForge.Panel(9,
-                dim ? Theme.Darken(series, 0.42f) : series, Theme.Lighten(series, 0.3f), 1);
-            seriesBar.type = Image.Type.Sliced;
-            seriesBar.color = Color.white;
+            seriesBar.color = dim ? Theme.Darken(series, 0.42f) : series;
 
-            costLabel.color = dim ? Theme.TextFaint : (affordable ? Theme.Lighten(series, 0.42f) : Theme.Danger);
+            costLabel.color = dim ? Theme.TextFaint : (affordable ? Theme.Lighten(series, 0.45f) : Theme.Danger);
             nameLabel.color = dim ? Theme.TextFaint : Theme.Text;
             descLabel.color = dim ? Theme.TextFaint : Theme.WithAlpha(Theme.Text, 0.90f);
             divider.color = Theme.WithAlpha(series, dim ? 0.2f : 0.55f);

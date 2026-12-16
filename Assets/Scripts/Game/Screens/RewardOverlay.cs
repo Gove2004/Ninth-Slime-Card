@@ -23,6 +23,7 @@ namespace Slime.Game
         private RectTransform root;
         private RectTransform content;
         private TextMeshProUGUI headline;
+        private Image headMark;
 
         private readonly List<CardView> choices = new List<CardView>();
         private readonly List<GameObject> hintNodes = new List<GameObject>();
@@ -50,23 +51,22 @@ namespace Slime.Game
             root = Ui.Node("RewardOverlay", host);
 
             // 压暗章节屏并挡住它的点击：弹层期间底层不参与交互。
-            // 0.88 起步——0.82 时遭遇卡的高亮色还是能透出来抢视线。
-            Ui.Solid("Dim", root, new Color(0f, 0f, 0f, 0.88f), true);
+            // 章节屏左侧是纸白竖排标题，压得不够深会从标题后面透出来抢字。
+            Ui.Solid("Dim", root, new Color(0f, 0f, 0f, 0.97f), true);
 
-            // 「选一张牌」原来直接裸摆在背景上，正好落在月亮和城堡的亮部，
-            // 灰字读不出来。给它们一条半透明底板，文字才有地方站。
-            var banner = Ui.Rounded("Banner", root, Theme.RadiusM,
-                Theme.WithAlpha(Theme.Panel, 0.86f), Theme.WithAlpha(Theme.Border, 0.45f), 1);
-            Ui.Fixed(banner.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -196f), new Vector2(920f, 100f));
+            // 左上标题轴：朱红竖条 + 一行大字，不再用居中横幅
+            headMark = Ui.Solid("HeadMark", root, Theme.Seal);
+            headMark.raycastTarget = false;
+            Ui.Fixed(headMark.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(96f, -70f), new Vector2(6f, 52f));
 
-            headline = Ui.Label("Headline", banner.transform, string.Empty, Theme.H2, Theme.Gold,
-                TextAlignmentOptions.Center);
-            Ui.Fixed(headline.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 0f), new Vector2(880f, 44f));
+            headline = Ui.Label("Headline", root, string.Empty, 50, Theme.Paper, TextAlignmentOptions.Left);
+            headline.characterSpacing = 4f;
+            Ui.Fixed(headline.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(124f, -64f), new Vector2(1200f, 64f));
 
             content = Ui.Node("Content", root);
-            Ui.Stretch(content, 0f, 272f, 0f, 120f);
+            Ui.Stretch(content, 0f, 184f, 0f, 110f);
 
             Render();
         }
@@ -97,11 +97,12 @@ namespace Slime.Game
 
             bool bonus = round > 0;
             headline.text = bonus
-                ? "精英额外奖励 · 再选一张"
-                : "选择一张卡牌加入牌组";
-            headline.color = bonus ? Theme.SeriesBlade : Theme.Gold;
-            headline.rectTransform.localScale = Vector3.one * 0.9f;
-            Tween.Scale(headline.rectTransform, 0.9f, 1f, 0.28f, Easing.OutBack);
+                ? "精 英 额 外 奖 励 · 再 选 一 张"
+                : "选 择 一 张 卡 牌 加 入 牌 组";
+            headline.color = bonus ? Theme.Gold : Theme.Paper;
+            headMark.color = bonus ? Theme.Gold : Theme.Seal;
+            headline.rectTransform.localScale = Vector3.one;
+            Tween.PopIn(headline.rectTransform, 0f, 0.86f, 0.26f);
 
             float step = CardView.W * CardScale + CardGap;
             float left = -(list.Count - 1) * 0.5f * step;
@@ -134,11 +135,10 @@ namespace Slime.Game
                 BuildRoleTag(content, def, left + step * i, 0.06f * i);
             }
 
-            var skip = Ui.TextButton("Skip", content, TotalRounds > 1 ? "放弃剩余奖励" : "跳 过", Theme.Body,
-                Theme.PanelRaised, Theme.TextDim, Skip);
+            var skip = Ui.GhostButton("Skip", content, TotalRounds > 1 ? "放 弃 剩 余 奖 励" : "跳 过", Theme.Body, Skip);
             // 让开卡下三行提示的地盘（提示块最矮也会落到 y=88），同时把底部那段空地收一收
             Ui.Fixed(skip.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, -14f), new Vector2(300f, 62f));
+                new Vector2(0f, -16f), new Vector2(300f, 62f));
             skipButton = skip.gameObject;
         }
 
@@ -156,7 +156,7 @@ namespace Slime.Game
             // 与卡面留 22px —— 再靠上去就会被卡面下缘的深色描边吃掉上半截。
             const float TagBottom = 200f;
             const float TagHeight = 38f;
-            var tag = Ui.Rounded("Role" + def.Id, parent, Theme.RadiusS,
+            var tag = Ui.Ticket("Role" + def.Id, parent, 6,
                 Theme.WithAlpha(Theme.PanelSunken, 0.92f), Theme.WithAlpha(roleColor, 0.55f), 1);
             Ui.Fixed(tag.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
                 new Vector2(x, TagBottom), new Vector2(112f, TagHeight));
@@ -233,20 +233,32 @@ namespace Slime.Game
         /// </summary>
         private void ShowReplacePrompt(CardDef incoming)
         {
-            var overlay = Ui.Solid("ReplaceOverlay", root, new Color(0f, 0f, 0f, 0.72f), true);
+            var overlay = Ui.Solid("ReplaceOverlay", root, new Color(0.02f, 0.03f, 0.04f, 0.93f), true);
             overlay.rectTransform.SetAsLastSibling();
 
-            var panel = Ui.Rounded("ReplacePanel", overlay.transform, Theme.RadiusL,
-                Theme.WithAlpha(Theme.Panel, 0.99f), Theme.Gold, 2);
+            var panel = Ui.Ticket("ReplacePanel", overlay.transform, 18,
+                Theme.WithAlpha(Theme.PanelRaised, 0.99f), Theme.WithAlpha(Theme.Paper, 0.2f), 1, true);
             Ui.Fixed(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(1320f, 780f));
+                Vector2.zero, new Vector2(1320f, 800f));
             Tween.PopIn(panel.rectTransform, 0f, 0.9f);
 
-            var title = Ui.Label("Title", panel.transform,
-                "牌组已满 " + GameApp.I.Director.DeckCount + " / " + DeckRules.DeckCap,
-                Theme.H2, Theme.Gold, TextAlignmentOptions.Center);
-            Ui.Fixed(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -30f), new Vector2(1200f, 44f));
+            var mark = Ui.Solid("Mark", panel.transform, Theme.Seal);
+            mark.raycastTarget = false;
+            Ui.Fixed(mark.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(56f, -44f), new Vector2(64f, 5f));
+
+            var title = Ui.Label("Title", panel.transform, "牌 组 已 满 · 换 出 一 张", Theme.H2, Theme.Paper,
+                TextAlignmentOptions.Left);
+            title.characterSpacing = 3f;
+            Ui.Fixed(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(54f, -62f), new Vector2(900f, 56f));
+
+            var count = Ui.Label("Count", panel.transform,
+                GameApp.I.Director.DeckCount + " / " + DeckRules.DeckCap, Theme.H4, Theme.Gold,
+                TextAlignmentOptions.Right);
+            count.characterSpacing = 2f;
+            Ui.Fixed(count.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-56f, -68f), new Vector2(280f, 44f));
 
             RectTransform listContent;
             var scroll = Ui.VerticalScroll("List", panel.transform, out listContent);
@@ -294,28 +306,33 @@ namespace Slime.Game
                 Tween.Scale(rt, 0.96f, 1f, 0.24f, Easing.OutBack, null, 0.02f * index);
             }
 
-            var cancel = Ui.TextButton("Cancel", panel.transform, "保留原牌组（放弃本次奖励）", Theme.Body,
-                Theme.PanelRaised, Theme.TextDim, () =>
-                {
-                    GameApp.I.Audio.PlaySfx("ui_back");
-                    Object.Destroy(overlay.gameObject);
-                    round = TotalRounds;
-                    Render();
-                });
+            var cancel = Ui.GhostButton("Cancel", panel.transform, "保 留 原 牌 组 （放 弃 本 次 奖 励）", Theme.Body, () =>
+            {
+                GameApp.I.Audio.PlaySfx("ui_back");
+                Object.Destroy(overlay.gameObject);
+                round = TotalRounds;
+                Render();
+            });
             Ui.Fixed(cancel.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 26f), new Vector2(520f, 62f));
+                new Vector2(0f, 24f), new Vector2(520f, 62f));
         }
 
         private GameObject BuildDeckRow(RectTransform parent, CardDef def, int owned, System.Action onPick)
         {
             Color series = Theme.SeriesColor(def.Series);
 
-            var img = Ui.Rounded("Row", parent, Theme.RadiusM,
-                Theme.WithAlpha(Theme.Darken(series, 0.7f), 0.94f), Theme.WithAlpha(series, 0.55f), 1, true);
+            var img = Ui.Ticket("Row", parent, 8,
+                Theme.WithAlpha(Theme.Darken(series, 0.78f), 0.94f), Theme.WithAlpha(series, 0.5f), 1, true);
             Ui.FixedSize(img.gameObject, 1140f, 74f);
 
             var btn = img.gameObject.AddComponent<Button>();
             btn.targetGraphic = img;
+            var colors = btn.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1.12f, 1.12f, 1.12f, 1f);
+            colors.pressedColor = new Color(0.84f, 0.84f, 0.84f, 1f);
+            colors.fadeDuration = 0.08f;
+            btn.colors = colors;
             btn.onClick.AddListener(() =>
             {
                 GameApp.I.Audio.PlaySfx("ui_click");
@@ -323,28 +340,33 @@ namespace Slime.Game
                 onPick();
             });
 
-            var cost = Ui.Label("Cost", img.transform, def.Cost.ToString(), Theme.H3,
-                Theme.Lighten(series, 0.4f), TextAlignmentOptions.Center);
-            Ui.Fixed(cost.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(40f, 0f), new Vector2(48f, 40f));
+            var bar = Ui.Solid("SeriesBar", img.transform, series);
+            bar.raycastTarget = false;
+            Ui.Fixed(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(0f, 0f), new Vector2(5f, 46f));
 
-            var name = Ui.Label("Name", img.transform, def.Name, Theme.H4, Theme.Text, TextAlignmentOptions.Left);
+            var cost = Ui.Label("Cost", img.transform, def.Cost.ToString(), Theme.H3,
+                Theme.Lighten(series, 0.45f), TextAlignmentOptions.Center);
+            Ui.Fixed(cost.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(46f, 0f), new Vector2(48f, 40f));
+
+            var name = Ui.Label("Name", img.transform, def.Name, Theme.H4, Theme.Paper, TextAlignmentOptions.Left);
             Ui.Fixed(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(76f, 10f), new Vector2(420f, 30f));
+                new Vector2(84f, 12f), new Vector2(420f, 32f));
 
             var desc = Ui.Label("Desc", img.transform, def.Text(0), Theme.Caption, Theme.TextDim, TextAlignmentOptions.Left);
             Ui.Fixed(desc.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(76f, -18f), new Vector2(700f, 24f));
+                new Vector2(84f, -18f), new Vector2(720f, 24f));
 
             var tag = Ui.Label("Tag", img.transform, Series.DisplayName(def.Series), Theme.Caption,
-                Theme.Lighten(series, 0.35f), TextAlignmentOptions.Center);
+                Theme.Lighten(series, 0.35f), TextAlignmentOptions.Right);
             Ui.Fixed(tag.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                 new Vector2(-30f, 0f), new Vector2(120f, 26f));
 
             if (owned > 1)
             {
                 var count = Ui.Label("Count", img.transform, "×" + owned, Theme.Caption,
-                    Theme.TextFaint, TextAlignmentOptions.Center);
+                    Theme.TextFaint, TextAlignmentOptions.Right);
                 Ui.Fixed(count.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                     new Vector2(-152f, 0f), new Vector2(60f, 26f));
             }

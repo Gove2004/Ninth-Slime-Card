@@ -25,38 +25,61 @@ namespace Slime.Game
 
         protected override void Build()
         {
-            // 左右各占半屏：左侧品牌居左半屏中心，右侧登录面板居中于右半屏，两侧留白一致。
-            var left = Ui.Node("Left", Root);
-            Ui.Anchor(left, new Vector2(0f, 0f), new Vector2(0.5f, 1f), Vector2.zero, Vector2.zero);
+            // 背景城堡右半很亮：左侧只压薄幕保住立绘，越往右越暗，右栏文字与细线才读得清
+            var veil = Ui.Panel("Veil", Root,
+                SpriteForge.ScrimH(64, 64, Color.black, 0.18f, 0.62f), Color.white);
+            Ui.Stretch(veil.rectTransform, 0f, 0f, 0f, 0f);
+            veil.raycastTarget = false;
 
-            var glow = Ui.Panel("Glow", left, SpriteForge.Glow(256, Theme.Accent), Theme.WithAlpha(Color.white, 0.22f));
-            Ui.Fixed(glow.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 125f), new Vector2(640f, 640f));
+            // 画面左右分栏：左半是史莱姆立绘，右半是一列左对齐的排版，中间一条细竖线收口
+            var divider = Ui.Solid("Divider", Root, Theme.WithAlpha(Theme.Paper, 0.14f));
+            divider.raycastTarget = false;
+            Ui.Fixed(divider.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(-70f, 0f), new Vector2(1f, 520f));
 
-            var slime = Ui.Panel("Slime", left, SpriteForge.Slime(256, Theme.Accent, Theme.BgDeep, 20091, true, SlimeFace.Happy), Color.white);
-            Ui.Fixed(slime.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 125f), new Vector2(300f, 300f));
+            var glow = Ui.Panel("Glow", Root, SpriteForge.Glow(256, Theme.Accent), Theme.WithAlpha(Color.white, 0.22f));
+            Ui.Fixed(glow.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(-500f, 40f), new Vector2(640f, 640f));
 
-            var title = Ui.Label("Title", left, "第九张史莱姆牌", Theme.H1, Theme.Text, TextAlignmentOptions.Center);
-            title.characterSpacing = 6f;
-            Ui.Fixed(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -70f), new Vector2(760f, 70f));
+            var slime = Ui.Panel("Slime", Root, SpriteForge.Slime(256, Theme.Accent, Theme.BgDeep, 20091, true, SlimeFace.Happy), Color.white);
+            Ui.Fixed(slime.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(-500f, 50f), new Vector2(320f, 320f));
 
-            var panel = Ui.Rounded("LoginPanel", Root, Theme.RadiusL, Theme.WithAlpha(Theme.Panel, 0.96f), Theme.Border, 1);
-            Ui.Fixed(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(480f, 0f), new Vector2(820f, 720f));
+            var name = Ui.Label("Name", Root, "第 九 张 史 莱 姆 牌", Theme.Body, Theme.WithAlpha(Theme.Paper, 0.72f),
+                TextAlignmentOptions.Center);
+            name.characterSpacing = 3f;
+            Ui.Fixed(name.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(-500f, -168f), new Vector2(560f, 40f));
 
-            var column = Ui.Node("Column", panel.transform);
-            Ui.Stretch(column, 52f, 52f, 52f, 52f);
-            Ui.Column(column, 18, new RectOffset(0, 0, 0, 0)).childAlignment = TextAnchor.MiddleCenter;
+            // 右栏：整列以 x=130 为左缘
+            var eyebrow = Ui.Label("Eyebrow", Root, "存 档 未 连 接", Theme.Caption, Theme.TextDim, TextAlignmentOptions.Left);
+            eyebrow.characterSpacing = 5f;
+            Ui.Fixed(eyebrow.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(130f, 236f), new Vector2(600f, 34f));
 
-            var heading = Ui.Label("Heading", column, "开 始 牌 局", Theme.H2, Theme.Text, TextAlignmentOptions.Center);
-            Ui.FixedSize(heading.gameObject, 0f, 56f);
+            var heading = Ui.Label("Heading", Root, "开 始 牌 局", 68, Theme.Paper, TextAlignmentOptions.Left);
+            heading.characterSpacing = 4f;
+            Ui.Fixed(heading.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(124f, 128f), new Vector2(700f, 96f));
 
-            var spacer = Ui.Node("Spacer", column);
-            Ui.FixedSize(spacer.gameObject, 0f, 24f);
+            var rule = Ui.Solid("Rule", Root, Theme.WithAlpha(Theme.Paper, 0.20f));
+            rule.raycastTarget = false;
+            Ui.Fixed(rule.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(130f, 56f), new Vector2(540f, 2f));
 
-            loginButton = Ui.TextButton("Login", column, "TapTap 登 录", Theme.H4, Theme.AccentDeep, Theme.Text, OnLogin);
-            Ui.FixedSize(loginButton.gameObject, 0f, 92f);
+            var bar = Ui.Solid("RuleAccent", Root, Theme.Accent);
+            bar.raycastTarget = false;
+            Ui.Fixed(bar.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(130f, 56f), new Vector2(72f, 5f));
 
-            status = Ui.Label("Status", column, string.Empty, Theme.Body, Theme.TextDim, TextAlignmentOptions.Center);
-            Ui.FixedSize(status.gameObject, 0f, 56f);
+            loginButton = Ui.PrimaryButton("Login", Root, "TapTap 登 录", Theme.H3, OnLogin);
+            Ui.Fixed(loginButton.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(130f, -128f), new Vector2(430f, 96f));
+
+            status = Ui.Label("Status", Root, string.Empty, Theme.Body, Theme.TextDim, TextAlignmentOptions.TopLeft);
+            status.enableWordWrapping = true;
+            Ui.Fixed(status.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(130f, -224f), new Vector2(600f, 96f));
 
             if (skipAutoLogin)
             {

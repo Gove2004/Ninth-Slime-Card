@@ -13,10 +13,14 @@ namespace Slime.Game
     /// </summary>
     public sealed class ShopScreen : NodeScreen
     {
-        // 四张牌摊在 1000 宽的正文区里，按卡面原尺寸（216×312）摆正好排得下，
-        // 没有理由再缩：商店是玩家读卡最多的一屏，字小一号就是白来一趟。
-        private const float CardScale = 1.2f;
-        private const float CardGap = 32f;
+        private const float CardScale = 1.45f;
+        private const float CardGap = 24f;
+        private const float PriceH = 48f;
+        private const float PriceGap = 14f;
+        private const float ActionH = 76f;
+        private const float ActionBottom = 22f;
+        /// <summary>NodeScreen 给内容区的高度：1080 - 上 68 - 下 112。</summary>
+        private const float BodyH = 900f;
 
         private sealed class Offer
         {
@@ -46,26 +50,18 @@ namespace Slime.Game
             body = panel;
             rollOffers();
 
-            // 金币读数只建一次（render 会随购买反复重建 body）：
-            // 一枚小金币图标 + 数字，挂在屏幕右上角、与左上标题同一基线。
-            // 注意必须挂到 body.parent（即屏幕 Root）——render 的 ClearChildren
-            // 只清 body，挂在 body 里的东西会随购买被一起清掉。
+            // 金币读数挂在屏幕右上（attach 到 Root，render 清 body 时才不会把它一起清掉）
             var plate = body.parent as RectTransform;
-            var goldIcon = Ui.Panel("GoldIcon", plate, ArtLib.UiArt("icon_gold", Vector4.zero), Color.white);
-            if (goldIcon.sprite == null)
-            {
-                goldIcon.sprite = Ui.White;
-                goldIcon.color = Theme.Gold;
-            }
+            var goldCap = Ui.Label("GoldCap", plate, "金 币", Theme.Caption, Theme.TextFaint,
+                TextAlignmentOptions.Right);
+            goldCap.characterSpacing = 4f;
+            Ui.Fixed(goldCap.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-72f, -40f), new Vector2(300f, 32f));
 
-            goldIcon.preserveAspect = true;
-            Ui.Fixed(goldIcon.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-56f, -56f), new Vector2(44f, 44f));
-
-            goldLabel = Ui.Label("Gold", plate, string.Empty, Theme.H4,
-                Theme.Gold, TextAlignmentOptions.Right);
+            goldLabel = Ui.Label("Gold", plate, "0", 56, Theme.Gold, TextAlignmentOptions.Right);
+            goldLabel.fontStyle = FontStyles.Bold;
             Ui.Fixed(goldLabel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-116f, -56f), new Vector2(220f, 44f));
+                new Vector2(-68f, -72f), new Vector2(420f, 70f));
 
             render();
         }
@@ -155,39 +151,47 @@ namespace Slime.Game
             views.Clear();
 
             buildOffers();
+            buildActions();
+            refreshAffordability();
+        }
 
-            // 底部：删牌服务 + 离开，沉底分立。两个都是哑光入口——本屏的主角是货架上的卡，
-            // 按钮铺金框只会和卡抢视线。
+        private void buildActions()
+        {
             removeButton = Ui.GhostButton("Remove", body,
-                "移除一张牌 · " + removePrice + " 金币", Theme.H3, onRemoveClicked);
+                "移 除 一 张 牌 · " + removePrice, Theme.H3, onRemoveClicked);
             removeCaption = removeButton.GetComponentInChildren<TextMeshProUGUI>();
             Ui.Fixed(removeButton.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(-330f, 56f), new Vector2(600f, 76f));
+                new Vector2(-262f, ActionBottom), new Vector2(500f, ActionH));
 
-            var leave = Ui.GhostButton("Leave", body, "离 开 商 店", Theme.H3, Leave);
+            var leave = Ui.PrimaryButton("Leave", body, "离 开 商 店", Theme.H3, Leave);
             Ui.Fixed(leave.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(330f, 56f), new Vector2(600f, 76f));
+                new Vector2(262f, ActionBottom), new Vector2(500f, ActionH));
+        }
 
-            refreshAffordability();
+        /// <summary>卡面底边距内容区底边的高度：整块（卡 + 价签）在按钮上方垂直居中。</summary>
+        private static float CardBottomY()
+        {
+            float cardH = CardView.H * CardScale;
+            float blockH = cardH + PriceGap + PriceH;
+            float top = ActionBottom + ActionH;
+            return top + (BodyH - top - blockH) * 0.5f + PriceGap + PriceH;
         }
 
         private void buildOffers()
         {
             if (offers.Count == 0)
             {
-                var none = Ui.Label("None", body, "今天没什么好货。", Theme.Body,
-                    Theme.TextDim, TextAlignmentOptions.Center);
+                var none = Ui.Label("None", body, "今天没什么好货。", Theme.H3,
+                    Theme.TextDim, TextAlignmentOptions.Left);
                 Ui.Fixed(none.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                    new Vector2(0f, 40f), new Vector2(800f, 32f));
+                    new Vector2(0f, 80f), new Vector2(800f, 40f));
                 return;
             }
 
-            float step = CardView.W * CardScale + CardGap;
+            float cardW = CardView.W * CardScale;
+            float step = cardW + CardGap;
             float left = -(offers.Count - 1) * 0.5f * step;
-
-            // 卡底 260：全屏后卡放大到 1.2（259×374），卡顶 634 距 body 顶还有余量，
-            // 价格条挂在卡底下 46，与卡同宽。
-            const float CardY = 260f;
+            float cardBottom = CardBottomY();
 
             for (int i = 0; i < offers.Count; i++)
             {
@@ -195,27 +199,26 @@ namespace Slime.Game
                 var offer = offers[i];
 
                 var view = CardView.Create(body, offer.Def, v => onBuy(index));
-                view.SetPosition(new Vector2(left + step * i, CardY), 0f, CardScale);
+                view.SetPosition(new Vector2(left + step * i, cardBottom), 0f, CardScale);
                 views.Add(view);
 
                 var rt = view.Root;
-                rt.localScale = Vector3.one * (CardScale * 0.82f);
-                Tween.Scale(rt, CardScale * 0.82f, CardScale, 0.3f, Easing.OutBack, null, 0.05f * i);
+                rt.localScale = Vector3.one * (CardScale * 0.84f);
+                Tween.Scale(rt, CardScale * 0.84f, CardScale, 0.3f, Easing.OutBack, null, 0.05f * i);
 
-                // 价格牌挂在卡下沿。卡片是底锚定的，价格牌同样用底锚点，
-                // 否则两套坐标系会在卡面上撞到一起。
-                // 价格条与卡面同宽：原来是一枚 150 宽的小胶囊浮在卡下，
-                // 和上面的卡对不齐，看上去像贴错位置的标签。
-                float priceY = CardY - 46f;
-                var tag = Ui.Rounded("Price", body, Theme.RadiusS,
-                    Theme.WithAlpha(Theme.PanelSunken, 0.95f),
-                    Theme.WithAlpha(offer.Sold ? Theme.TextFaint : Theme.Gold, 0.7f), 1);
-                Ui.Fixed(tag.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                    new Vector2(left + step * i, priceY), new Vector2(CardView.W * CardScale - 8f, 42f));
+                // 价签贴在卡底正下方，与卡面同宽、同左缘（卡锚在底边中心，卡左缘 = 卡中心 - 半宽）
+                float tagX = left + step * i - cardW * 0.5f + 4f;
+                float tagY = cardBottom - PriceGap;
+                var tag = Ui.Ticket("Price", body, 8,
+                    Theme.WithAlpha(Theme.PanelSunken, 0.96f),
+                    Theme.WithAlpha(offer.Sold ? Theme.Border : Theme.Gold, 0.7f), 1);
+                Ui.Fixed(tag.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 1f),
+                    new Vector2(tagX, tagY), new Vector2(cardW - 8f, PriceH));
 
                 var priceText = Ui.Label("T", tag.transform,
-                    offer.Sold ? "已 售 出" : offer.Price + " 金币",
-                    Theme.Body, offer.Sold ? Theme.TextFaint : Theme.Gold, TextAlignmentOptions.Center);
+                    offer.Sold ? "已 售 出" : offer.Price.ToString() + " 金 币",
+                    Theme.H4, offer.Sold ? Theme.TextFaint : Theme.Gold, TextAlignmentOptions.Center);
+                priceText.characterSpacing = 2f;
                 Ui.Stretch(priceText.rectTransform, 4f, 2f, 4f, 2f);
 
                 // 售出的牌要在重建时就压暗并关掉交互。
@@ -232,7 +235,7 @@ namespace Slime.Game
         private void refreshAffordability()
         {
             var director = App.Director;
-            goldLabel.text = "金币 " + director.Gold;
+            goldLabel.text = director.Gold.ToString();
 
             for (int i = 0; i < views.Count && i < offers.Count; i++)
             {
@@ -252,7 +255,7 @@ namespace Slime.Game
                 bool canRemove = !removeUsed && director.Gold >= removePrice && director.DeckCount > 1;
                 removeButton.interactable = canRemove;
                 removeCaption.color = removeUsed ? Theme.TextFaint
-                    : (canRemove ? Theme.Gold : Theme.TextFaint);
+                    : (canRemove ? Theme.Paper : Theme.TextFaint);
             }
         }
 
@@ -318,24 +321,36 @@ namespace Slime.Game
         /// <summary>列出整个牌组供挑选，删掉的那张真的从本局消失。</summary>
         private void showRemovePicker()
         {
-            var overlay = Ui.Solid("RemoveOverlay", Root, new Color(0f, 0f, 0f, 0.74f), true);
+            var overlay = Ui.Solid("RemoveOverlay", Root, new Color(0.02f, 0.03f, 0.04f, 0.93f), true);
             overlay.rectTransform.SetAsLastSibling();
 
-            var panel = Ui.Rounded("RemovePanel", overlay.transform, Theme.RadiusL,
-                Theme.WithAlpha(Theme.Panel, 0.99f), Theme.Gold, 2);
+            var panel = Ui.Ticket("RemovePanel", overlay.transform, 18,
+                Theme.WithAlpha(Theme.PanelRaised, 0.99f), Theme.WithAlpha(Theme.Paper, 0.2f), 1, true);
             Ui.Fixed(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(1180f, 820f));
             Tween.PopIn(panel.rectTransform, 0f, 0.9f);
 
-            var title = Ui.Label("Title", panel.transform,
-                "移除一张牌 · " + removePrice + " 金币", Theme.H2, Theme.Gold, TextAlignmentOptions.Center);
-            Ui.Fixed(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -28f), new Vector2(1000f, 44f));
+            // 左上朱红短杠 + 标题；价格在右上一行
+            var mark = Ui.Solid("Mark", panel.transform, Theme.Seal);
+            mark.raycastTarget = false;
+            Ui.Fixed(mark.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(52f, -42f), new Vector2(64f, 5f));
+
+            var title = Ui.Label("Title", panel.transform, "移 除 一 张 牌", Theme.H2, Theme.Paper,
+                TextAlignmentOptions.Left);
+            title.characterSpacing = 3f;
+            Ui.Fixed(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(50f, -62f), new Vector2(620f, 56f));
+
+            var price = Ui.Label("Price", panel.transform, "花 费 " + removePrice + " 金 币", Theme.H4,
+                Theme.Gold, TextAlignmentOptions.Right);
+            Ui.Fixed(price.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-52f, -66f), new Vector2(420f, 40f));
 
             RectTransform listContent;
             var scroll = Ui.VerticalScroll("List", panel.transform, out listContent);
             Ui.Fixed(scroll.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -6f), new Vector2(1040f, 620f));
+                new Vector2(0f, -10f), new Vector2(1060f, 580f));
 
             var composition = App.Director.DeckComposition();
             var ids = new List<int>(composition.Keys);
@@ -376,28 +391,36 @@ namespace Slime.Game
                     Object.Destroy(overlay.gameObject);
                     render();
                 });
+                if (row != null)
+                {
+                    // 行宽跟随列表视口
+                }
             }
 
-            var cancel = Ui.TextButton("Cancel", panel.transform, "算了，什么都不买", Theme.Body,
-                Theme.PanelRaised, Theme.TextDim, () =>
-                {
-                    App.Audio.PlaySfx("ui_click");
-                    Object.Destroy(overlay.gameObject);
-                });
+            var cancel = Ui.GhostButton("Cancel", panel.transform, "算 了", Theme.H3, () =>
+            {
+                Object.Destroy(overlay.gameObject);
+            });
             Ui.Fixed(cancel.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 24f), new Vector2(420f, 60f));
+                new Vector2(0f, 24f), new Vector2(320f, 62f));
         }
 
         private GameObject buildRemoveRow(RectTransform parent, CardDef def, int owned, System.Action onPick)
         {
             Color series = Theme.SeriesColor(def.Series);
 
-            var img = Ui.Rounded("Row", parent, Theme.RadiusM,
-                Theme.WithAlpha(Theme.Darken(series, 0.7f), 0.94f), Theme.WithAlpha(series, 0.5f), 1, true);
-            Ui.FixedSize(img.gameObject, 1000f, 70f);
+            var img = Ui.Ticket("Row", parent, 8,
+                Theme.WithAlpha(Theme.Darken(series, 0.78f), 0.94f), Theme.WithAlpha(series, 0.5f), 1, true);
+            Ui.FixedSize(img.gameObject, 1020f, 70f);
 
             var btn = img.gameObject.AddComponent<Button>();
             btn.targetGraphic = img;
+            var colors = btn.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1.12f, 1.12f, 1.12f, 1f);
+            colors.pressedColor = new Color(0.84f, 0.84f, 0.84f, 1f);
+            colors.fadeDuration = 0.08f;
+            btn.colors = colors;
             btn.onClick.AddListener(() =>
             {
                 App.Audio.PlaySfx("ui_click");
@@ -405,25 +428,30 @@ namespace Slime.Game
                 onPick();
             });
 
-            var cost = Ui.Label("Cost", img.transform, def.Cost.ToString(), Theme.H3,
-                Theme.Lighten(series, 0.4f), TextAlignmentOptions.Center);
-            Ui.Fixed(cost.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(38f, 0f), new Vector2(48f, 40f));
+            var bar = Ui.Solid("SeriesBar", img.transform, series);
+            bar.raycastTarget = false;
+            Ui.Fixed(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(0f, 0f), new Vector2(5f, 44f));
 
-            var name = Ui.Label("Name", img.transform, def.Name, Theme.H4, Theme.Text, TextAlignmentOptions.Left);
+            var cost = Ui.Label("Cost", img.transform, def.Cost.ToString(), Theme.H3,
+                Theme.Lighten(series, 0.45f), TextAlignmentOptions.Center);
+            Ui.Fixed(cost.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(46f, 0f), new Vector2(48f, 42f));
+
+            var name = Ui.Label("Name", img.transform, def.Name, Theme.H4, Theme.Paper, TextAlignmentOptions.Left);
             Ui.Fixed(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(74f, 10f), new Vector2(380f, 30f));
+                new Vector2(84f, 12f), new Vector2(380f, 32f));
 
             var desc = Ui.Label("Desc", img.transform, def.Text(0), Theme.Caption, Theme.TextDim, TextAlignmentOptions.Left);
             Ui.Fixed(desc.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(74f, -17f), new Vector2(680f, 24f));
+                new Vector2(84f, -18f), new Vector2(840f, 24f));
 
             if (owned > 1)
             {
                 var count = Ui.Label("Count", img.transform, "×" + owned, Theme.Caption,
-                    Theme.TextFaint, TextAlignmentOptions.Center);
+                    Theme.TextFaint, TextAlignmentOptions.Right);
                 Ui.Fixed(count.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                    new Vector2(-36f, 0f), new Vector2(70f, 26f));
+                    new Vector2(-32f, 0f), new Vector2(70f, 26f));
             }
 
             return img.gameObject;

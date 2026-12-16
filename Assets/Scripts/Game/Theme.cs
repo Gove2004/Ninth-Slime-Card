@@ -6,22 +6,27 @@ namespace Slime.Game
     /// <summary>全局视觉令牌。所有界面只从这里取颜色与尺寸，保证风格统一。</summary>
     public static class Theme
     {
-        public static readonly Color Bg = Hex("#0B0E13");
-        public static readonly Color BgDeep = Hex("#070910");
-        public static readonly Color Panel = Hex("#151A23");
-        public static readonly Color PanelRaised = Hex("#1D242F");
-        public static readonly Color PanelSunken = Hex("#10141B");
-        public static readonly Color Border = Hex("#2A3341");
-        public static readonly Color BorderSoft = Hex("#1F2833");
+        public static readonly Color Bg = Hex("#0B0D10");
+        public static readonly Color BgDeep = Hex("#06080A");
+        public static readonly Color Panel = Hex("#121519");
+        public static readonly Color PanelRaised = Hex("#1C2026");
+        public static readonly Color PanelSunken = Hex("#0A0C0F");
+        public static readonly Color Border = Hex("#2E333A");
+        public static readonly Color BorderSoft = Hex("#1D2228");
 
-        public static readonly Color Text = Hex("#E8EEF5");
-        public static readonly Color TextDim = Hex("#8C99A8");
-        public static readonly Color TextFaint = Hex("#5A6675");
+        // 纸墨主色：暖纸白正文压墨黑底，墨黑作纸票上的字色与 CTA 的字色。
+        public static readonly Color Text = Hex("#F2EBDD");
+        public static readonly Color TextDim = Hex("#A69C8B");
+        public static readonly Color TextFaint = Hex("#6A6255");
+        public static readonly Color Paper = Hex("#F2EBDD");
+        public static readonly Color Ink = Hex("#0A0B0D");
+        // 朱印：印章、警示与少数强调点；不是满屏主色。
+        public static readonly Color Seal = Hex("#D9503A");
 
-        public static readonly Color Accent = Hex("#4CD97B");
-        public static readonly Color AccentDeep = Hex("#2E8F52");
-        public static readonly Color Danger = Hex("#FF5C5C");
-        public static readonly Color Gold = Hex("#FFC93C");
+        public static readonly Color Accent = Hex("#5FE08A");
+        public static readonly Color AccentDeep = Hex("#2E8F54");
+        public static readonly Color Danger = Hex("#FF6157");
+        public static readonly Color Gold = Hex("#EEB94D");
 
         /// <summary>魔力（法力）专用色。</summary>
         public static readonly Color Mana = Hex("#4EA8FF");
@@ -44,6 +49,7 @@ namespace Slime.Game
         // 画布参考 1920×1080、match 0.5，在 2400×1080 的手机上缩放约 1.12 倍；
         // 原先 Caption=16 落到真机只有约 18 物理像素（≈6.5dp），小到必须凑近看。
         // 现在最小一档 24 → 真机约 27 物理像素（≈10dp），是中文正文的可读下限。
+        public const int Display = 96;
         public const int H1 = 56;
         public const int H2 = 44;
         public const int H3 = 34;
@@ -105,7 +111,7 @@ namespace Slime.Game
                 c.a);
         }
 
-        private static Color Hex(string hex)
+        public static Color Hex(string hex)
         {
             Color parsed;
             if (ColorUtility.TryParseHtmlString(hex, out parsed))

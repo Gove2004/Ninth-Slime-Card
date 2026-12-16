@@ -8,9 +8,9 @@ namespace Slime.Game
     /// <summary>
     /// 主界面 = 标题屏。**零进度信息**——这一局打到哪、对手是谁、剩多少血，
     /// 全部归「存档进程确认」屏；模式归「模式选择」屏。
-    /// 主界面只回答一个问题：这是什么游戏，从哪进。
     ///
-    ///   标题（居中大字 + 系列色短划线）→ 进入游戏（实心金块）→ 页脚两个文字入口
+    /// 构图是左重右空的戏单：左侧压暗，竖排式标题块贴左缘，纸白 CTA 沉在标题下方；
+    /// 右侧整片让给城堡夜景，只留一枚极淡的「09」号码作品牌记号。
     /// </summary>
     public sealed class HomeScreen : Screen
     {
@@ -18,52 +18,103 @@ namespace Slime.Game
         {
             App.Audio.PlayMusic("title1");
 
-            // 均匀暗幕只压背景不动 UI
-            var veil = Ui.Solid("Veil", Root, new Color(0f, 0f, 0f, 0.38f));
-            veil.raycastTarget = false;
+            // 左侧横向压暗：字全部落在暗部，右侧场景保持透亮
+            var scrim = Ui.Panel("ScrimLeft", Root, SpriteForge.ScrimH(64, 64, new Color(0f, 0f, 0f, 1f), 0.88f, 0f), Color.white);
+            scrim.raycastTarget = false;
+            Ui.Fixed(scrim.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                Vector2.zero, new Vector2(1340f, 1080f));
 
-            var title = Ui.Label("Title", Root, "第九张史莱姆牌", 72, Theme.Text, TextAlignmentOptions.Center);
-            title.characterSpacing = 10f;
-            Ui.Outline(title.gameObject, new Color(0f, 0f, 0f, 0.6f), 3f);
-            Ui.Fixed(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 190f), new Vector2(1200f, 96f));
-            Tween.PopIn(title.rectTransform, 0.10f, 0.6f, 0.32f);
-            Tween.FadeIn(title, 0.30f, 0.10f, 0f, 1f);
+            // 右下角的号码：整屏唯一的「09」记号，低透明度压景不抢字
+            var number = Ui.Label("Number", Root, "09", 268, Theme.WithAlpha(Theme.Paper, 0.075f),
+                TextAlignmentOptions.BottomRight);
+            Ui.Fixed(number.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
+                new Vector2(-84f, 74f), new Vector2(560f, 300f));
 
-            var rule = Ui.Solid("Rule", Root, Theme.WithAlpha(Theme.Accent, 0.9f));
+            // 眉标：朱红小方块 + 一行字距拉开的题签
+            var mark = Ui.Solid("Mark", Root, Theme.Seal);
+            mark.raycastTarget = false;
+            Ui.Fixed(mark.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(140f, -140f), new Vector2(11f, 11f));
+
+            var eyebrow = Ui.Label("Eyebrow", Root, "史 莱 姆 牌 局　·　第 九 张", Theme.Caption,
+                Theme.TextDim, TextAlignmentOptions.Left);
+            eyebrow.characterSpacing = 4f;
+            Ui.Fixed(eyebrow.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(166f, -128f), new Vector2(900f, 34f));
+            Tween.FadeIn(eyebrow, 0.3f, 0.05f);
+
+            // 标题两行：上行小、下行大，左缘对齐，打破"居中标题 + 下划线"的惯用版式
+            var titleTop = Ui.Label("TitleTop", Root, "第 九 张", 60, Theme.Paper, TextAlignmentOptions.Left);
+            titleTop.characterSpacing = 8f;
+            Ui.Fixed(titleTop.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(134f, -184f), new Vector2(700f, 84f));
+            Tween.SlideIn(titleTop.rectTransform, new Vector2(-80f, 0f), 0.5f, 0.10f);
+            Tween.FadeIn(titleTop, 0.4f, 0.10f);
+
+            var title = Ui.Label("Title", Root, "史 莱 姆 牌", 122, Theme.Paper, TextAlignmentOptions.Left);
+            title.characterSpacing = 2f;
+            Ui.Fixed(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(128f, -264f), new Vector2(1000f, 172f));
+            Tween.SlideIn(title.rectTransform, new Vector2(-120f, 0f), 0.55f, 0.16f);
+            Tween.FadeIn(title, 0.45f, 0.16f);
+
+            // 朱红方印：压在大标题右上角外侧，微微歪着盖上去
+            var seal = Ui.Ticket("Seal", Root, 7, Theme.Seal, Theme.WithAlpha(Theme.Paper, 0.55f), 2);
+            Ui.Fixed(seal.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(742f, -318f), new Vector2(94f, 94f));
+            seal.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -4f);
+            var sealText = Ui.Label("SealText", seal.transform, "牌", 50, Theme.Paper, TextAlignmentOptions.Center);
+            Ui.Stretch(sealText.rectTransform, 0f, 0f, 0f, 0f);
+            Tween.PopIn(seal.rectTransform, 0.42f, 0.6f, 0.24f);
+
+            // 标题下的细线与一段绿色短杠：品牌色只出现这一小截
+            var rule = Ui.Solid("Rule", Root, Theme.WithAlpha(Theme.Paper, 0.20f));
             rule.raycastTarget = false;
-            Ui.Fixed(rule.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 116f), new Vector2(88f, 5f));
-            Tween.Scale(rule.rectTransform, 0f, 1f, 0.3f, Easing.OutBack, null, 0.42f);
+            Ui.Fixed(rule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(140f, -474f), new Vector2(440f, 2f));
 
+            var bar = Ui.Solid("RuleAccent", Root, Theme.Accent);
+            bar.raycastTarget = false;
+            Ui.Fixed(bar.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(140f, -472f), new Vector2(88f, 5f));
+            Tween.Scale(bar.rectTransform, 0f, 1f, 0.3f, Easing.OutBack, null, 0.42f);
+
+            // CTA：纸白实心块，墨黑字，右端一枚箭头
             var start = Ui.PrimaryButton("Start", Root, "进 入 游 戏", Theme.H3, EnterGame);
-            Ui.Fixed(start.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -30f), new Vector2(420f, 96f));
-            Tween.PopIn(start.GetComponent<RectTransform>(), 0.30f, 0.8f, 0.32f);
+            Ui.Fixed(start.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(140f, -528f), new Vector2(430f, 100f));
+            var arrow = Ui.Label("Arrow", start.transform, "→", Theme.H3, Theme.Ink, TextAlignmentOptions.Right);
+            Ui.Fixed(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                new Vector2(-26f, 0f), new Vector2(48f, 40f));
+            Tween.SlideIn(start.GetComponent<RectTransform>(), new Vector2(-60f, 0f), 0.45f, 0.48f);
+            Tween.FadeIn(start.GetComponent<Image>(), 0.4f, 0.48f);
 
             BuildFooter();
 
-            // 新春装饰最后挂到 Root（渲染在最上层），只占屏幕四角的空地。
+            // 新春装饰最后挂到 Root，只占屏幕边角空地
             if (Festival.IsActive)
             {
                 BuildFestivalDecor();
             }
         }
 
-        /// <summary>页脚：纯文字导航，无按钮壳。</summary>
+        /// <summary>页脚：一条细线下的两个文字入口，贴左缘与标题同轴。</summary>
         private void BuildFooter()
         {
-            const float step = 256f;
+            var line = Ui.Solid("FooterRule", Root, Theme.WithAlpha(Theme.Paper, 0.14f));
+            line.raycastTarget = false;
+            Ui.Fixed(line.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
+                new Vector2(140f, 164f), new Vector2(440f, 1f));
 
-            FooterLink("Codex", "牌 库", -step * 0.5f, () => App.Push(new CodexScreen(CodexScreen.Tab.Cards)));
-            FooterLink("Settings", "设 置", step * 0.5f, () => App.Push(new SettingsScreen()));
+            FooterLink("Codex", "牌 库", 140f, () => App.Push(new CodexScreen(CodexScreen.Tab.Cards)));
+            FooterLink("Settings", "设 置", 300f, () => App.Push(new SettingsScreen()));
         }
 
-        private void FooterLink(string name, string caption, float x, System.Action onClick)
+        private void FooterLink(string name, string caption, float left, System.Action onClick)
         {
             var btn = Ui.LinkButton(name, Root, caption, Theme.Body, onClick);
-            Ui.Fixed(btn.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(x, -462f), new Vector2(200f, 56f));
+            Ui.Fixed(btn.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f),
+                new Vector2(left, 96f), new Vector2(130f, 52f));
         }
 
         // ---------------------------------------------------------------- 行为
@@ -81,10 +132,10 @@ namespace Slime.Game
             Color red = Theme.SeriesSpring;
             Color gold = Theme.Gold;
 
-            BuildCouplet(-878f, "辞\n旧\n迎\n新", 0.05f);
-            BuildCouplet(878f, "万\n事\n胜\n意", 0.14f);
-            BuildLantern(-640f, 0f);
-            BuildLantern(640f, 0.12f);
+            BuildCouplet(-884f, "辞\n旧\n迎\n新", 0.05f);
+            BuildCouplet(884f, "万\n事\n胜\n意", 0.14f);
+            BuildLantern(-800f, 0f);
+            BuildLantern(800f, 0.12f);
 
             var fuArt = ArtLib.Decor("fu");
             RectTransform fu;
@@ -97,7 +148,7 @@ namespace Slime.Game
             }
             else
             {
-                var plaque = Ui.Rounded("Fu", Root, Theme.RadiusS,
+                var plaque = Ui.Ticket("Fu", Root, 8,
                     Theme.WithAlpha(Theme.Darken(red, 0.2f), 0.94f), Theme.WithAlpha(gold, 0.85f), 2);
                 var fuText = Ui.Label("FuText", plaque.transform, "福", Theme.H3, gold, TextAlignmentOptions.Center);
                 Ui.Fixed(fuText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
@@ -108,7 +159,7 @@ namespace Slime.Game
             }
 
             Ui.Fixed(fu, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-320f, 150f), new Vector2(84f, 84f));
+                new Vector2(560f, 300f), new Vector2(84f, 84f));
             Tween.PopIn(fu, 0.32f, 0.5f, 0.4f);
         }
 
@@ -128,9 +179,9 @@ namespace Slime.Game
             }
             else
             {
-                var rounded = Ui.Rounded("Couplet", Root, Theme.RadiusS,
+                var plaque = Ui.Ticket("Couplet", Root, 6,
                     Theme.WithAlpha(Theme.Darken(red, 0.15f), 0.94f), Theme.WithAlpha(Theme.Gold, 0.6f), 2);
-                strip = rounded.rectTransform;
+                strip = plaque.rectTransform;
                 Ui.Fixed(strip, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                     new Vector2(x, 60f), new Vector2(64f, 560f));
             }

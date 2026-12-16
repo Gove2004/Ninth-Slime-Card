@@ -6,15 +6,18 @@ using UnityEngine.UI;
 namespace Slime.Game
 {
     /// <summary>
-    /// 章节卡牌屏。每层发一组遭遇卡横排在面前，选一张进入，结算完推进到下一层。
-    /// 没有连线与可达性：一屏只回答「这一层做哪件事」。
-    /// 卡上只有巨大字形和类型名，没有任何说明小字。
+    /// 章节遭遇卡屏。每层发三张牌摊在牌桌上选一张，结算完推进下一层。
+    ///
+    /// 构图左实右悬：左侧竖排的章节信息 + 层号巨字 + 底部账本式三项读数；
+    /// 右侧三张海报式卡牌微微扇形摊开（彩块 + 墨色大字 + 底部墨黑说明区）。
+    /// 没有连线、没有地图，也没有标题下划线和右上角读数条。
     /// </summary>
     public sealed class ChapterScreen : Screen
     {
-        private const float CardW = 440f;
-        private const float CardH = 560f;
-        private const float CardStep = 500f;
+        private const float CardW = 430f;
+        private const float CardH = 596f;
+        private const float CardStep = 462f;
+        private const float GroupX = 190f;
 
         private readonly BattleSession rewardFrom;
 
@@ -42,10 +45,14 @@ namespace Slime.Game
                 return;
             }
 
-            var veil = Ui.Solid("Veil", Root, new Color(0f, 0f, 0f, 0.38f));
-            veil.raycastTarget = false;
+            // 左侧压暗，让章节块与读数从场景里退到暗部
+            var scrim = Ui.Panel("ScrimLeft", Root, SpriteForge.ScrimH(64, 64, new Color(0f, 0f, 0f, 1f), 0.84f, 0f), Color.white);
+            scrim.raycastTarget = false;
+            Ui.Fixed(scrim.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                Vector2.zero, new Vector2(940f, 1080f));
 
-            BuildHeader(director);
+            BuildRail(director);
+            BuildLedger(director);
             BuildCards(director);
 
             if (rewardFrom != null && director.Phase == RunPhase.Reward)
@@ -54,46 +61,92 @@ namespace Slime.Game
             }
         }
 
-        // ---------------------------------------------------------------- 头部
+        // ---------------------------------------------------------------- 左侧：章节与层号
 
-        private void BuildHeader(RunDirector director)
+        private void BuildRail(RunDirector director)
         {
-            string floor = director.Endless
+            bool endless = director.Endless;
+
+            var chapterTag = Ui.Label("ChapterTag", Root, endless ? "无 限 年" : "第 " + Numeral(director.Chapter) + " 章",
+                Theme.Caption, Theme.TextDim, TextAlignmentOptions.Left);
+            chapterTag.characterSpacing = 5f;
+            Ui.Fixed(chapterTag.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(110f, -92f), new Vector2(320f, 32f));
+
+            // Director.ChapterName 带「第 N 章 · 」前缀，上方小签已经报了章号，这里只留章名
+            string chapterNameText = director.ChapterName;
+            int dot = chapterNameText.IndexOf('·');
+            if (dot >= 0)
+            {
+                chapterNameText = chapterNameText.Substring(dot + 1).Trim();
+            }
+
+            var chapterName = Ui.Label("ChapterName", Root, chapterNameText, 60, Theme.Paper,
+                TextAlignmentOptions.Left);
+            chapterName.characterSpacing = 3f;
+            Ui.Fixed(chapterName.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(104f, -136f), new Vector2(460f, 84f));
+
+            // 层号巨字：淡到只剩版式重量，真正读数在它下面一行
+            var giant = Ui.Label("FloorGiant", Root, (director.Floor + 1).ToString("00"),
+                176, Theme.WithAlpha(Theme.Paper, 0.15f), TextAlignmentOptions.BottomLeft);
+            giant.fontStyle = FontStyles.Bold;
+            Ui.Fixed(giant.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(100f, -246f), new Vector2(400f, 190f));
+
+            string floorText = endless
                 ? "第 " + (director.Floor + 1) + " 层"
                 : "第 " + (director.Floor + 1) + " / " + EnemyRoster.FloorsPerChapter + " 层";
+            var floor = Ui.Label("Floor", Root, floorText, Theme.H3, Theme.Accent, TextAlignmentOptions.Left);
+            floor.characterSpacing = 3f;
+            Ui.Fixed(floor.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(108f, -436f), new Vector2(420f, 48f));
 
-            var title = Ui.Label("Title", Root, director.ChapterName, Theme.H1, Theme.Text,
-                TextAlignmentOptions.Left);
-            title.characterSpacing = 4f;
-            Ui.Fixed(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(56f, -52f), new Vector2(760f, 74f));
-
-            var floorLabel = Ui.Label("Floor", Root, floor, Theme.H3, Theme.Accent,
-                TextAlignmentOptions.Left);
-            floorLabel.characterSpacing = 4f;
-            Ui.Fixed(floorLabel.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(60f, -140f), new Vector2(520f, 48f));
-
-            var rule = Ui.Solid("Underline", Root, Theme.WithAlpha(Theme.Accent, 0.85f));
+            var rule = Ui.Solid("RailRule", Root, Theme.WithAlpha(Theme.Paper, 0.16f));
             rule.raycastTarget = false;
             Ui.Fixed(rule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(58f, -198f), new Vector2(132f, 5f));
-
-            // 三个读数从右往左排，右侧给放弃入口留位置。全部是 H4，没有说明小字。
-            Stat("Deck", "牌组 " + director.DeckCount, -250f, Theme.Accent);
-            Stat("Gold", "金币 " + director.Gold, -500f, Theme.Gold);
-            Stat("Hp", "生命 " + director.Hp + " / " + director.HpMax, -750f, Theme.Hp);
-
-            var abandon = Ui.LinkButton("Abandon", Root, "放 弃 本 局", Theme.Body, ConfirmAbandon);
-            Ui.Fixed(abandon.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-72f, -146f), new Vector2(220f, 56f));
+                new Vector2(108f, -496f), new Vector2(300f, 1f));
         }
 
-        private void Stat(string name, string value, float rightOffset, Color color)
+        private static string Numeral(int n)
         {
-            var label = Ui.Label(name, Root, value, Theme.H4, color, TextAlignmentOptions.Right);
-            Ui.Fixed(label.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(rightOffset, -68f), new Vector2(220f, 44f));
+            const string chars = "一二三四五六七八九十";
+            int i = Mathf.Clamp(n - 1, 0, chars.Length - 1);
+            return chars[i].ToString();
+        }
+
+        // ---------------------------------------------------------------- 左下：三项读数
+
+        private void BuildLedger(RunDirector director)
+        {
+            Stat(0, "生命", director.Hp + " / " + director.HpMax, Theme.Hp);
+            Stat(1, "金币", director.Gold.ToString(), Theme.Gold);
+            Stat(2, "牌组", director.DeckCount.ToString(), Theme.Accent);
+
+            var abandon = Ui.LinkButton("Abandon", Root, "放 弃 本 局", Theme.Body, ConfirmAbandon);
+            Ui.Fixed(abandon.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f),
+                new Vector2(98f, 44f), new Vector2(190f, 48f));
+        }
+
+        private void Stat(int fromBottom, string label, string value, Color color)
+        {
+            float y = 120f + fromBottom * 78f;
+
+            var line = Ui.Solid("LedgerLine" + fromBottom, Root, Theme.WithAlpha(Theme.Paper, 0.13f));
+            line.raycastTarget = false;
+            Ui.Fixed(line.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
+                new Vector2(108f, y + 70f), new Vector2(300f, 1f));
+
+            var cap = Ui.Label("LedgerCap" + fromBottom, Root, label, Theme.Caption, Theme.TextDim,
+                TextAlignmentOptions.Left);
+            cap.characterSpacing = 3f;
+            Ui.Fixed(cap.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
+                new Vector2(108f, y), new Vector2(90f, 40f));
+
+            var val = Ui.Label("LedgerVal" + fromBottom, Root, value, Theme.H3, color,
+                TextAlignmentOptions.Left);
+            Ui.Fixed(val.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
+                new Vector2(190f, y - 1f), new Vector2(300f, 44f));
         }
 
         private void ConfirmAbandon()
@@ -111,7 +164,7 @@ namespace Slime.Game
             });
         }
 
-        // ---------------------------------------------------------------- 遭遇卡
+        // ---------------------------------------------------------------- 右侧：三张海报牌
 
         private void BuildCards(RunDirector director)
         {
@@ -123,59 +176,145 @@ namespace Slime.Game
 
             // 首领层只有一张：居中放大，独占整屏的注意力。
             bool single = hand.Count == 1;
-            float width = single ? 560f : CardW;
-            float height = single ? 620f : CardH;
+            float w = single ? 540f : CardW;
+            float h = single ? 720f : CardH;
 
             for (int i = 0; i < hand.Count; i++)
             {
-                float x = single ? 0f : (i - (hand.Count - 1) * 0.5f) * CardStep;
-                Card(hand[i], x, width, height, i);
+                float x;
+                float rot;
+                float y;
+                if (single)
+                {
+                    x = GroupX + 80f;
+                    rot = 0f;
+                    y = -24f;
+                }
+                else
+                {
+                    x = GroupX + (i - (hand.Count - 1) * 0.5f) * CardStep;
+                    rot = (i - 1) * 3.4f;
+                    y = i == 1 ? -34f : -2f;
+                }
+
+                Card(hand[i], x, y, rot, w, h, i, single);
             }
         }
 
-        private void Card(EncounterCard card, float x, float width, float height, int index)
+        private void Card(EncounterCard card, float x, float y, float rotation, float width, float height, int index, bool single)
         {
             Color accent = KindColor(card.Kind);
-            var face = Ui.Rounded("Card" + card.Slot, Root, Theme.RadiusL,
-                Theme.WithAlpha(Theme.Panel, 0.94f), Theme.WithAlpha(accent, 0.85f), 3, true);
+            Color ink = Theme.Ink;
+
+            var face = Ui.Ticket("Card" + card.Slot, Root, 18,
+                Theme.WithAlpha(Theme.Panel, 0.97f), Theme.WithAlpha(accent, 0.55f), 1, true);
             Ui.Fixed(face.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(x, -70f), new Vector2(width, height));
+                new Vector2(x, y), new Vector2(width, height));
 
-            // 卡面上半部一条实色区，让远看也能靠颜色区分遭遇类型
-            var band = Ui.Solid("Band", face.transform, Theme.WithAlpha(accent, 0.20f));
-            band.raycastTarget = false;
-            Ui.Fixed(band.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -8f), new Vector2(width - 8f, height * 0.62f));
+            // 上半块：整片饱和色压满，像海报的主色版
+            float blockH = height * 0.61f;
+            var block = Ui.Ticket("Block", face.transform, 12, Theme.WithAlpha(accent, 0.94f),
+                Theme.WithAlpha(Theme.Lighten(accent, 0.3f), 0.55f), 1);
+            Ui.Fixed(block.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -8f), new Vector2(width - 16f, blockH));
 
-            var glyph = Ui.Label("Glyph", face.transform, NodeKinds.Glyph(card.Kind),
-                168, Theme.Lighten(accent, 0.35f), TextAlignmentOptions.Center);
+            var indexLabel = Ui.Label("Index", block.transform, "0" + (index + 1), 28,
+                Theme.WithAlpha(ink, 0.55f), TextAlignmentOptions.TopLeft);
+            indexLabel.characterSpacing = 2f;
+            Ui.Fixed(indexLabel.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(26f, -20f), new Vector2(120f, 34f));
+
+            // 主字压在色块中心，墨色木刻感
+            int glyphSize = single ? 210 : 172;
+            var glyph = Ui.Label("Glyph", block.transform, NodeKinds.Glyph(card.Kind), glyphSize,
+                Theme.WithAlpha(ink, 0.9f), TextAlignmentOptions.Center);
+            glyph.fontStyle = FontStyles.Bold;
             Ui.Fixed(glyph.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 74f), new Vector2(width, 220f));
+                new Vector2(0f, -4f), new Vector2(width - 28f, blockH - 20f));
 
-            var name = Ui.Label("Name", face.transform, card.Title,
-                Theme.H1, Theme.Text, TextAlignmentOptions.Center);
-            name.characterSpacing = 6f;
-            Ui.Fixed(name.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -104f), new Vector2(width - 40f, 80f));
+            // 下半块：墨黑底 + 类别小签 + 大字标题（战斗写对手名，其余写遭遇名）
+            float infoTop = blockH + 26f;
+            string kindTag = KindTag(card.Kind);
+            var tag = Ui.Label("Tag", face.transform, Spaced(kindTag), Theme.Caption,
+                Theme.WithAlpha(accent, 0.92f), TextAlignmentOptions.Left);
+            tag.characterSpacing = 5f;
+            Ui.Fixed(tag.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(30f, -infoTop), new Vector2(width - 60f, 30f));
+
+            int nameSize = single ? 58 : 50;
+            int titleLen = string.IsNullOrEmpty(card.Title) ? 0 : card.Title.Length;
+            if (!single)
+            {
+                // 长卡名收一档字号，保证卡面标题始终一行，不压到底部短杠
+                if (titleLen >= 9)
+                {
+                    nameSize = 34;
+                }
+                else if (titleLen >= 6)
+                {
+                    nameSize = 40;
+                }
+            }
+
+            var name = Ui.Label("Title", face.transform, card.Title, nameSize,
+                Theme.Paper, TextAlignmentOptions.TopLeft);
+            name.characterSpacing = 2f;
+            Ui.Fixed(name.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(28f, -(infoTop + 36f)), new Vector2(width - 64f, 74f));
 
             var rule = Ui.Solid("Rule", face.transform, Theme.WithAlpha(accent, 0.9f));
             rule.raycastTarget = false;
-            Ui.Fixed(rule.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -172f), new Vector2(96f, 5f));
+            Ui.Fixed(rule.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0.5f),
+                new Vector2(30f, 38f), new Vector2(64f, 4f));
 
             var btn = face.gameObject.AddComponent<Button>();
             btn.targetGraphic = face;
             var colors = btn.colors;
             colors.normalColor = Color.white;
             colors.highlightedColor = new Color(1.10f, 1.10f, 1.10f, 1f);
-            colors.pressedColor = new Color(0.84f, 0.84f, 0.84f, 1f);
+            colors.pressedColor = new Color(0.86f, 0.86f, 0.86f, 1f);
             colors.fadeDuration = 0.08f;
             btn.colors = colors;
 
             int slot = card.Slot;
             btn.onClick.AddListener(() => OnCardClicked(slot));
 
-            Tween.PopIn(face.rectTransform, 0.08f * index, 0.92f, 0.30f);
+            face.rectTransform.localRotation = Quaternion.Euler(0f, 0f, rotation);
+            face.rectTransform.localScale = Vector3.one * 0.86f;
+            Tween.Scale(face.rectTransform, 0.86f, 1f, 0.34f, Easing.OutBack, null, 0.08f * index);
+        }
+
+        private static string Spaced(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return string.Empty;
+            }
+
+            var sb = new System.Text.StringBuilder(text.Length * 2);
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append(' ');
+                }
+
+                sb.Append(text[i]);
+            }
+
+            return sb.ToString();
+        }
+
+        private static string KindTag(NodeKind kind)
+        {
+            switch (kind)
+            {
+                case NodeKind.Battle: return "战斗";
+                case NodeKind.Elite: return "精英";
+                case NodeKind.Boss: return "首领";
+                case NodeKind.Event: return "事件";
+                default: return "补给";
+            }
         }
 
         private void OnCardClicked(int slot)
@@ -229,18 +368,18 @@ namespace Slime.Game
             App.Replace(new ChapterScreen());
         }
 
-        /// <summary>遭遇配色：红=危险、金=收益、绿=恢复。</summary>
+        /// <summary>牌面主色：红=战斗/危险、金=收益、绿=恢复、蓝=买卖、紫=奇遇。</summary>
         private static Color KindColor(NodeKind kind)
         {
             switch (kind)
             {
-                case NodeKind.Battle: return Theme.SeriesStrike;
-                case NodeKind.Elite: return Theme.SeriesBlade;
-                case NodeKind.Treasure: return Theme.Gold;
-                case NodeKind.Rest: return Theme.Accent;
-                case NodeKind.Shop: return Theme.SeriesThunder;
-                case NodeKind.Event: return Theme.SeriesDark;
-                case NodeKind.Boss: return Theme.Danger;
+                case NodeKind.Battle: return Theme.Hex("#D65A45");
+                case NodeKind.Elite: return Theme.Hex("#B84A3E");
+                case NodeKind.Boss: return Theme.Hex("#AE3A32");
+                case NodeKind.Treasure: return Theme.Hex("#E2B04A");
+                case NodeKind.Rest: return Theme.Hex("#58D688");
+                case NodeKind.Shop: return Theme.Hex("#4E9BD6");
+                case NodeKind.Event: return Theme.Hex("#8E78D8");
                 default: return Theme.TextFaint;
             }
         }

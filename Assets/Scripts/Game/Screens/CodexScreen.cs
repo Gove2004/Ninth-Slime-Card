@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 namespace Slime.Game
 {
-    /// <summary>档案屏：卡牌图鉴（按八系列分组）+ 机制说明 + 成就档案（用奖杯兑换）。</summary>
+    /// <summary>档案屏：卡牌图鉴（按系列分组）+ 机制说明 + 成就档案（用奖杯兑换）。</summary>
     public sealed class CodexScreen : Screen
     {
         public enum Tab
@@ -26,22 +26,27 @@ namespace Slime.Game
 
         protected override void Build()
         {
-            // 去石板头部：标题落景左上，返回沉右上——与节点屏同一构图语言。
-            var title = Ui.Label("Title", Root, "档 案 室", Theme.H1, Theme.Text, TextAlignmentOptions.Left);
-            title.characterSpacing = 4f;
+            var scrim = Ui.Panel("ScrimLeft", Root, SpriteForge.ScrimH(64, 64, new Color(0f, 0f, 0f, 1f), 0.84f, 0f), Color.white);
+            scrim.raycastTarget = false;
+            Ui.Fixed(scrim.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                Vector2.zero, new Vector2(900f, 1080f));
+
+            var title = Ui.Label("Title", Root, Ui.Vert("档案室"), 48, Theme.Paper, TextAlignmentOptions.Top);
+            title.lineSpacing = -10f;
             Ui.Fixed(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(56f, -56f), new Vector2(600f, 74f));
+                new Vector2(84f, -108f), new Vector2(72f, 240f));
 
-            var underline = Ui.Solid("Underline", Root, Theme.WithAlpha(Theme.Accent, 0.85f));
-            Ui.Fixed(underline.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(58f, -146f), new Vector2(132f, 5f));
+            var bar = Ui.Solid("TitleBar", Root, Theme.Accent);
+            bar.raycastTarget = false;
+            Ui.Fixed(bar.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(152f, -120f), new Vector2(5f, 96f));
 
-            var back = Ui.GhostButton("Back", Root, "返 回", Theme.Body, () => App.Pop());
+            var back = Ui.LinkButton("Back", Root, "返 回", Theme.Body, () => App.Pop());
             Ui.Fixed(back.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-56f, -56f), new Vector2(220f, 68f));
+                new Vector2(-68f, -48f), new Vector2(160f, 56f));
 
             body = Ui.Node("Body", Root);
-            Ui.Stretch(body, 56f, 176f, 56f, EdgeMargin);
+            Ui.Stretch(body, 196f, 44f, 56f, 28f);
             Show(initialTab);
         }
 
@@ -49,35 +54,10 @@ namespace Slime.Game
         {
             Ui.ClearChildren(body);
 
-            var tabBar = Ui.Node("TabBar", body);
-            Ui.Fixed(tabBar, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, -6f), new Vector2(1400f, 66f));
-
-            var row = Ui.Row(tabBar, 12, new RectOffset(0, 0, 0, 0));
-            row.childForceExpandWidth = true;
-
-            var cards = Ui.TextButton("TabCards", tabBar,
-                "卡牌图鉴  " + App.Meta.DiscoveredCards.Count + " / " + App.Cards.Count,
-                Theme.Body, tab == Tab.Cards ? Theme.AccentDeep : Theme.Panel,
-                tab == Tab.Cards ? Theme.Text : Theme.TextDim, () => Show(Tab.Cards));
-            Ui.FixedSize(cards.gameObject, 320f, 62f);
-
-            var mech = Ui.TextButton("TabMech", tabBar, "机制说明",
-                Theme.Body, tab == Tab.Mechanics ? Theme.AccentDeep : Theme.Panel,
-                tab == Tab.Mechanics ? Theme.Text : Theme.TextDim, () => Show(Tab.Mechanics));
-            Ui.FixedSize(mech.gameObject, 320f, 62f);
-
-            int totalAchievements = App.Achievements != null ? App.Achievements.All.Count : 0;
-            var achi = Ui.TextButton("TabAchi", tabBar,
-                "成就档案  " + App.Meta.Unlocked.Count + " / " + totalAchievements,
-                Theme.Body, tab == Tab.Achievements ? Theme.AccentDeep : Theme.Panel,
-                tab == Tab.Achievements ? Theme.Text : Theme.TextDim, () => Show(Tab.Achievements));
-            Ui.FixedSize(achi.gameObject, 320f, 62f);
-
-            // 提示条已删：说明页讲机制怎么结算，条目本身就在解释，不需要先自报家门。
-            float contentTop = 100f;
+            BuildTabs(tab);
 
             var content = Ui.Node("Content", body);
-            Ui.Stretch(content, 0f, contentTop, 0f, 0f);
+            Ui.Stretch(content, 0f, 70f, 0f, 0f);
 
             if (tab == Tab.Cards)
             {
@@ -93,11 +73,58 @@ namespace Slime.Game
             }
         }
 
+        // ---------------------------------------------------------------- 页签
+
+        private void BuildTabs(Tab active)
+        {
+            int totalAchievements = App.Achievements != null ? App.Achievements.All.Count : 0;
+
+            TabButton("TabCards", 0f, 330f, active == Tab.Cards,
+                "卡 牌 图 鉴  " + App.Meta.DiscoveredCards.Count + " / " + App.Cards.Count,
+                () => Show(Tab.Cards));
+
+            TabButton("TabMech", 342f, 240f, active == Tab.Mechanics,
+                "机 制 说 明", () => Show(Tab.Mechanics));
+
+            TabButton("TabAchi", 594f, 330f, active == Tab.Achievements,
+                "成 就 档 案  " + App.Meta.Unlocked.Count + " / " + totalAchievements,
+                () => Show(Tab.Achievements));
+        }
+
+        private void TabButton(string name, float x, float width, bool active, string caption, System.Action onClick)
+        {
+            var face = Ui.Ticket(name, body, 10,
+                active ? Theme.Paper : Theme.WithAlpha(Theme.Ink, 0.5f),
+                active ? Theme.Paper : Theme.WithAlpha(Theme.Paper, 0.22f), 1, true);
+            Ui.Fixed(face.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(x, -4f), new Vector2(width, 54f));
+
+            var btn = face.gameObject.AddComponent<Button>();
+            btn.targetGraphic = face;
+            var colors = btn.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1.1f, 1.1f, 1.1f, 1f);
+            colors.pressedColor = new Color(0.84f, 0.84f, 0.84f, 1f);
+            colors.fadeDuration = 0.08f;
+            btn.colors = colors;
+            btn.onClick.AddListener(() =>
+            {
+                App.Audio.PlaySfx("ui_click");
+                onClick();
+            });
+
+            var label = Ui.Label("Caption", face.transform, caption, Theme.Body,
+                active ? Theme.Ink : Theme.TextDim, TextAlignmentOptions.Center);
+            label.characterSpacing = 2f;
+            label.fontStyle = active ? FontStyles.Bold : FontStyles.Normal;
+            Ui.Stretch(label.rectTransform, 6f, 0f, 6f, 0f);
+        }
+
         // ---------------------------------------------------------------- 图鉴
 
         private void BuildCards(RectTransform parent)
         {
-            var content = MakeScroll(parent);
+            var content = MakeScroll(parent, 8f);
 
             for (int s = 0; s < Series.All.Length; s++)
             {
@@ -128,30 +155,28 @@ namespace Slime.Game
                 }
             }
 
-            var header = Ui.Rounded("SeriesHeader", parent, Theme.RadiusM,
-                Theme.WithAlpha(Theme.Darken(color, 0.72f), 0.95f), Theme.WithAlpha(color, 0.6f), 1);
-            Ui.FixedSize(header.gameObject, 1440f, 66f);
+            var header = Ui.Ticket("SeriesHeader", parent, 10,
+                Theme.WithAlpha(Theme.Darken(color, 0.78f), 0.95f), Theme.WithAlpha(color, 0.6f), 1);
+            Ui.FixedSize(header.gameObject, 1660f, 64f);
 
             var glyph = Ui.Panel("Glyph", header.transform, SpriteForge.SeriesGlyph(96, Theme.Lighten(color, 0.2f), series), Color.white);
-            Ui.Fixed(glyph.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(26f, 0f), new Vector2(38f, 38f));
+            Ui.Fixed(glyph.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(26f, 0f), new Vector2(36f, 36f));
 
             var name = Ui.Label("Name", header.transform, Series.DisplayName(series), Theme.H3,
                 Theme.Lighten(color, 0.4f), TextAlignmentOptions.Left);
-            Ui.Fixed(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(76f, 0f), new Vector2(200f, 40f));
+            name.characterSpacing = 2f;
+            Ui.Fixed(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(76f, 0f), new Vector2(220f, 40f));
 
-            var count = Ui.Label("Count", header.transform, "已发现 " + shown + " / " + list.Count, Theme.Body,
+            var count = Ui.Label("Count", header.transform, "已 发 现 " + shown + " / " + list.Count, Theme.Body,
                 shown == list.Count ? Theme.Lighten(color, 0.25f) : Theme.TextDim, TextAlignmentOptions.Right);
-            Ui.Fixed(count.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-26f, 0f), new Vector2(260f, 32f));
+            Ui.Fixed(count.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-26f, 0f), new Vector2(280f, 34f));
         }
 
-        // 图鉴的格子按「战斗里那张牌的实际尺寸」放大到整格：卡片本体 216×312，
-        // 放大 1.6 倍之后卡名 45 号、效果 34 号，在 1080p 手机上是两倍于正文的清晰度。
-        // 早先每张牌压成 282×116 的一条，效果文字只剩 14 号 —— 一屏能塞 5 张，
-        // 但 14 号字落到手机上不到 8 个物理像素，等于印了一行花纹。
+        // 图鉴格子按战斗里那张牌的实际尺寸放大到整格，保证卡面文字在手机横屏可读。
         private const int Columns = 5;
-        private const float CellW = 345f;
-        private const float CellH = 498f;
-        private const float CellGap = 20f;
+        private const float CellW = 320f;
+        private const float CellH = 462f;
+        private const float CellGap = 16f;
 
         /// <summary>卡面从常量尺寸放大到格宽所需的倍数。</summary>
         private const float CardScale = CellW / CardView.W;
@@ -187,8 +212,8 @@ namespace Slime.Game
         private void BuildCardTile(RectTransform parent, CardDef def)
         {
             // 格子是空壳：GridLayoutGroup 会把直接子节点的尺寸改写成格宽格高，
-            // 卡面必须挂在这层壳里，否则 216×312 会被撑成 345×498 再放大 1.6 倍，
-            // 血淋淋地叠到隔壁格子上去。
+            // 卡面必须挂在这层壳里，否则 216×312 会被撑成 320×462 再放大 1.48 倍，
+            // 叠到隔壁格子上去。
             var cell = Ui.Node("Cell" + def.Id, parent);
 
             if (!App.Meta.DiscoveredCards.Contains(def.Id))
@@ -197,8 +222,6 @@ namespace Slime.Game
                 return;
             }
 
-            // 已发现的牌直接画成真卡面：图鉴要看的就是这张牌长什么样，
-            // 而不是把卡面文字抄进一个小方块里再缩到看不清。
             var view = CardView.Create(cell, def, v =>
             {
                 App.Audio.PlaySfx("ui_click");
@@ -220,8 +243,8 @@ namespace Slime.Game
         {
             Color color = Theme.SeriesColor(def.Series);
 
-            var back = Ui.Rounded("Back", cell, Theme.RadiusL,
-                Theme.WithAlpha(Theme.PanelSunken, 1f), Theme.WithAlpha(color, 0.22f), 2);
+            var back = Ui.Ticket("Back", cell, 14,
+                Theme.WithAlpha(Theme.PanelSunken, 1f), Theme.WithAlpha(color, 0.24f), 1);
             Ui.Stretch(back.rectTransform, 6f, 6f, 6f, 6f);
 
             // 中央用系列纹章而不是问号：纹章是程序化图形，不依赖字体里有没有那个字。
@@ -230,19 +253,13 @@ namespace Slime.Game
             Ui.Fixed(glyph.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 18f), new Vector2(176f, 176f));
 
-            var tip = Ui.Label("Tip", back.transform, "未解锁", Theme.Body, Theme.TextFaint,
+            var tip = Ui.Label("Tip", back.transform, "未 解 锁", Theme.Body, Theme.TextFaint,
                 TextAlignmentOptions.Center);
+            tip.characterSpacing = 4f;
             Ui.Fixed(tip.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 62f), new Vector2(240f, 34f));
+                new Vector2(0f, 58f), new Vector2(240f, 34f));
         }
 
-        /// <summary>
-        /// 单张牌的详情面板。
-        ///
-        /// 图鉴原本只复述卡面文字，玩家读完还是不知道「引爆」是什么、
-        /// 为什么该先攒冻结。这里把该卡涉及的机制一并列出，
-        /// 让「这张牌属于哪条链」在翻图鉴时就能看出来。
-        /// </summary>
         /// <summary>仅供开发面板调用：直接弹出某张牌的详情，用于核对说明排版。</summary>
         public void ShowDetail(CardDef def)
         {
@@ -251,14 +268,14 @@ namespace Slime.Game
 
         private void ShowCardDetail(CardDef def)
         {
-            var overlay = Ui.Solid("CardOverlay", Root, new Color(0f, 0f, 0f, 0.78f), true);
+            var overlay = Ui.Solid("CardOverlay", Root, new Color(0.02f, 0.03f, 0.04f, 0.86f), true);
             overlay.rectTransform.SetAsLastSibling();
             overlay.gameObject.AddComponent<Button>().onClick.AddListener(() => Object.Destroy(overlay.gameObject));
 
             Color color = Theme.SeriesColor(def.Series);
 
-            var panel = Ui.Rounded("CardPanel", overlay.transform, Theme.RadiusL,
-                Theme.WithAlpha(Theme.Panel, 0.99f), Theme.WithAlpha(color, 0.85f), 2, true);
+            var panel = Ui.Ticket("CardPanel", overlay.transform, 18,
+                Theme.WithAlpha(Theme.Panel, 0.99f), Theme.WithAlpha(Theme.Paper, 0.2f), 1, true);
             Ui.Fixed(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(1080f, 760f));
             Tween.PopIn(panel.rectTransform, 0f, 0.9f);
@@ -266,27 +283,28 @@ namespace Slime.Game
             // 点面板本身不该关闭，否则看说明时误触就没了
             panel.gameObject.AddComponent<Button>().onClick.AddListener(() => { });
 
-            var stripe = Ui.Panel("Stripe", panel.transform, SpriteForge.Solid(), color);
-            Ui.Fixed(stripe.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(10f, 14f), new Vector2(6f, -14f));
+            var stripe = Ui.Solid("Stripe", panel.transform, color);
+            stripe.raycastTarget = false;
+            Ui.Fixed(stripe.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(12f, 16f), new Vector2(5f, -32f));
 
-            var title = Ui.Label("Title", panel.transform, def.Name, Theme.H2, Theme.Text, TextAlignmentOptions.Left);
+            var title = Ui.Label("Title", panel.transform, def.Name, Theme.H2, Theme.Paper, TextAlignmentOptions.Left);
             title.characterSpacing = 2f;
-            Ui.Fixed(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(40f, -34f), new Vector2(600f, 46f));
+            Ui.Fixed(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(42f, -34f), new Vector2(600f, 50f));
 
             string meta = Series.DisplayName(def.Series) + " · " + KindName(def.Kind) + " · " + def.Cost + " 费";
             var metaLabel = Ui.Label("Meta", panel.transform, meta, Theme.Body,
                 Theme.Lighten(color, 0.3f), TextAlignmentOptions.Right);
-            Ui.Fixed(metaLabel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-34f, -38f), new Vector2(420f, 34f));
+            Ui.Fixed(metaLabel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, -40f), new Vector2(420f, 34f));
 
             // 当前效果
-            var bodyBox = Ui.Rounded("Body", panel.transform, Theme.RadiusM,
-                Theme.PanelSunken, Theme.BorderSoft, 1);
+            var bodyBox = Ui.Ticket("Body", panel.transform, 10,
+                Theme.PanelSunken, Theme.WithAlpha(Theme.Paper, 0.1f), 1);
             Ui.Fixed(bodyBox.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                 new Vector2(0f, -104f), new Vector2(1000f, 130f));
 
             var bodyText = Ui.Label("BodyText", bodyBox.transform, def.Text(0), Theme.Body,
-                Theme.Text, TextAlignmentOptions.TopLeft);
-            bodyText.margin = new Vector4(22f, 16f, 22f, 12f);
+                Theme.Paper, TextAlignmentOptions.TopLeft);
+            bodyText.margin = new Vector4(24f, 18f, 24f, 14f);
             Ui.Stretch(bodyText.rectTransform, 0f, 0f, 0f, 0f);
 
             // 升级预览：高度按实际行数算（长说明会折两行，写死 52 会裁字）
@@ -303,13 +321,14 @@ namespace Slime.Game
             Ui.Fixed(up.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                 new Vector2(0f, upTop), new Vector2(1000f, upH));
 
-            // 相关机制标题：贴在升级预览之下（间距 18），不再和滚动区之间留大空洞
+            // 相关机制标题：贴在升级预览之下，不再和滚动区之间留大空洞
             float mechTop = upTop - upH - 18f;
             var entries = Glossary.Match(def.Raw);
             if (entries.Count > 0)
             {
-                var mechTitle = Ui.Label("MechTitle", panel.transform, "相关机制", Theme.H4,
-                    Theme.TextDim, TextAlignmentOptions.Left);
+                var mechTitle = Ui.Label("MechTitle", panel.transform, "相 关 机 制", Theme.Caption,
+                    Theme.TextFaint, TextAlignmentOptions.Left);
+                mechTitle.characterSpacing = 4f;
                 Ui.Fixed(mechTitle.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                     new Vector2(0f, mechTop), new Vector2(1000f, 30f));
             }
@@ -329,10 +348,10 @@ namespace Slime.Game
                 }
             }
 
-            var close = Ui.TextButton("Close", panel.transform, "关闭", Theme.Body,
-                Theme.PanelRaised, Theme.TextDim, () => Object.Destroy(overlay.gameObject));
+            var close = Ui.GhostButton("Close", panel.transform, "关 闭", Theme.Body,
+                () => Object.Destroy(overlay.gameObject));
             Ui.Fixed(close.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 30f), new Vector2(240f, 56f));
+                new Vector2(0f, 26f), new Vector2(240f, 56f));
         }
 
         private static string KindName(CardKind kind)
@@ -351,7 +370,7 @@ namespace Slime.Game
 
         private void BuildMechanics(RectTransform parent)
         {
-            var content = MakeScroll(parent);
+            var content = MakeScroll(parent, 10f);
 
             var groups = new[]
             {
@@ -383,13 +402,19 @@ namespace Slime.Game
                 : group == GlossaryGroup.Buff ? Theme.Accent
                 : Theme.Mana;
 
-            var header = Ui.Rounded("MechGroup", parent, Theme.RadiusM,
-                Theme.WithAlpha(Theme.Darken(accent, 0.72f), 0.95f), Theme.WithAlpha(accent, 0.6f), 1);
-            Ui.FixedSize(header.gameObject, 1440f, 58f);
+            var header = Ui.Ticket("MechGroup", parent, 10,
+                Theme.WithAlpha(Theme.Darken(accent, 0.78f), 0.95f), Theme.WithAlpha(accent, 0.55f), 1);
+            Ui.FixedSize(header.gameObject, 1600f, 56f);
+
+            var bar = Ui.Solid("Bar", header.transform, accent);
+            bar.raycastTarget = false;
+            Ui.Fixed(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(0f, 0f), new Vector2(6f, 32f));
 
             var name = Ui.Label("Name", header.transform, Glossary.GroupName(group), Theme.H4,
-                Theme.Lighten(accent, 0.35f), TextAlignmentOptions.Left);
-            name.margin = new Vector4(26f, 0f, 0f, 0f);
+                Theme.Lighten(accent, 0.4f), TextAlignmentOptions.Left);
+            name.characterSpacing = 3f;
+            name.margin = new Vector4(34f, 0f, 0f, 0f);
             Ui.Stretch(name.rectTransform, 0f, 0f, 0f, 0f);
         }
 
@@ -401,37 +426,38 @@ namespace Slime.Game
                 : entry.Group == GlossaryGroup.Buff ? Theme.Accent
                 : Theme.Mana;
 
-            float width = full ? 1440f : 976f;
+            float width = full ? 1600f : 976f;
 
             // 说明长短差别很大（一句到三句），行高与文本区都跟着内容走，
             // 否则短词条下方留一片空白、长词条被裁掉尾巴。
-            float textWidth = width - 44f;
+            float textWidth = width - 48f;
             float height = Ui.MeasureTextHeight(entry.Text, textWidth, Theme.Caption) + 56f;
 
-            var row = Ui.Rounded("Mech" + entry.Key, parent, Theme.RadiusM,
-                Theme.WithAlpha(Theme.PanelSunken, 1f), Theme.WithAlpha(accent, 0.35f), 1);
+            var row = Ui.Ticket("Mech" + entry.Key, parent, 10,
+                Theme.WithAlpha(Theme.PanelSunken, 1f), Theme.WithAlpha(accent, 0.32f), 1);
             Ui.FixedSize(row.gameObject, width, height);
 
-            var stripe = Ui.Panel("Stripe", row.transform, SpriteForge.Solid(), Theme.WithAlpha(accent, 0.85f));
-            Ui.Fixed(stripe.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(2f, 4f), new Vector2(5f, height - 8f));
+            var stripe = Ui.Solid("Stripe", row.transform, Theme.WithAlpha(accent, 0.9f));
+            stripe.raycastTarget = false;
+            Ui.Fixed(stripe.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 4f), new Vector2(5f, height - 8f));
 
             var name = Ui.Label("Name", row.transform, entry.Name, Theme.H4,
                 Theme.Lighten(accent, 0.4f), TextAlignmentOptions.Left);
             Ui.Fixed(name.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(22f, -12f), new Vector2(240f, 30f));
+                new Vector2(24f, -12f), new Vector2(260f, 30f));
 
             // 玩家卡池里没有这几个状态，混在增益列表里会让人白找一轮。
             // 靠右对齐：词条名长短不一，跟着名字排会忽左忽右。
             if (entry.EnemyOnly)
             {
-                var badge = Ui.Rounded("EnemyOnly", row.transform, Theme.RadiusS,
-                    Theme.WithAlpha(Theme.PanelRaised, 0.9f), Theme.WithAlpha(Theme.Danger, 0.55f), 1);
+                var badge = Ui.Ticket("EnemyOnly", row.transform, 4,
+                    Theme.WithAlpha(Theme.Danger, 0.16f), Theme.WithAlpha(Theme.Danger, 0.6f), 1);
                 Ui.Fixed(badge.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                    new Vector2(-22f, -14f), new Vector2(112f, 26f));
+                    new Vector2(-24f, -14f), new Vector2(112f, 28f));
 
-                var badgeText = Ui.Label("T", badge.transform, "敌方专用", Theme.Caption,
+                var badgeText = Ui.Label("T", badge.transform, "敌 方 专 用", Theme.Caption,
                     Theme.Danger, TextAlignmentOptions.Center);
-                Ui.Stretch(badgeText.rectTransform, 4f, 1f, 4f, 1f);
+                Ui.Stretch(badgeText.rectTransform, 2f, 1f, 2f, 1f);
             }
 
             // 宽度必须显式算出来：行是固定宽度的，用负 sizeDelta 配错 pivot 会让
@@ -440,7 +466,7 @@ namespace Slime.Game
                 Theme.TextDim, TextAlignmentOptions.TopLeft);
             text.enableWordWrapping = true;
             Ui.Fixed(text.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(22f, -44f), new Vector2(textWidth, height - 50f));
+                new Vector2(24f, -44f), new Vector2(textWidth, height - 50f));
 
             row.gameObject.AddComponent<LayoutElement>().preferredHeight = height;
         }
@@ -449,18 +475,19 @@ namespace Slime.Game
 
         private void BuildAchievements(RectTransform parent)
         {
-            var content = MakeScroll(parent);
+            var content = MakeScroll(parent, 10f);
 
             var head = Ui.Label("TrophyLine", content,
-                "当前奖杯 " + App.Meta.Trophy + "  ·  数字类成就需要先达成进度，再花奖杯兑换",
-                Theme.Caption, Theme.Gold, TextAlignmentOptions.Center);
-            Ui.FixedSize(head.gameObject, 1440f, 34f);
+                "当 前 奖 杯  " + App.Meta.Trophy + "　·　数 字 类 成 就 需 要 先 达 成 进 度 ，再 花 奖 杯 兑 换",
+                Theme.Caption, Theme.Gold, TextAlignmentOptions.Left);
+            head.characterSpacing = 2f;
+            Ui.FixedSize(head.gameObject, 1600f, 40f);
 
             var list = App.Achievements != null ? App.Achievements.All : null;
             if (list == null || list.Count == 0)
             {
-                var empty = Ui.Label("Empty", content, "成就表未加载", Theme.Body, Theme.TextFaint, TextAlignmentOptions.Center);
-                Ui.FixedSize(empty.gameObject, 1440f, 60f);
+                var empty = Ui.Label("Empty", content, "成就表未加载", Theme.Body, Theme.TextFaint, TextAlignmentOptions.Left);
+                Ui.FixedSize(empty.gameObject, 1600f, 60f);
                 return;
             }
 
@@ -485,12 +512,13 @@ namespace Slime.Game
 
             Color accent = unlocked ? Theme.Accent : (ready ? Theme.Gold : Theme.Border);
 
-            var row = Ui.Rounded("Row", parent, Theme.RadiusM,
+            var row = Ui.Ticket("Row", parent, 10,
                 unlocked ? Theme.WithAlpha(Theme.PanelRaised, 1f) : Theme.WithAlpha(Theme.PanelSunken, 1f),
-                Theme.WithAlpha(accent, unlocked ? 0.75f : 0.45f), 1);
-            Ui.FixedSize(row.gameObject, 1440f, 92f);
+                Theme.WithAlpha(accent, unlocked ? 0.6f : 0.35f), 1);
+            Ui.FixedSize(row.gameObject, 1600f, 92f);
 
-            var stripe = Ui.Panel("Stripe", row.transform, SpriteForge.Solid(), accent);
+            var stripe = Ui.Solid("Stripe", row.transform, accent);
+            stripe.raycastTarget = false;
             Ui.Fixed(stripe.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(6f, 0f));
 
             var badge = Ui.Panel("Badge", row.transform,
@@ -500,17 +528,15 @@ namespace Slime.Game
 
             // 用 √ 而不是 ✓：Alibaba PuHuiTi 本身没有 U+2713 字形（✓ 会渲染成方框），√ 是它自带的对勾符号。
             var mark = Ui.Label("Mark", badge.transform, unlocked ? "√" : (secret ? "？" : def.Order.ToString()), Theme.H4,
-                unlocked ? Theme.Text : Theme.TextFaint, TextAlignmentOptions.Center);
+                unlocked ? Theme.Paper : Theme.TextFaint, TextAlignmentOptions.Center);
             Ui.Stretch(mark.rectTransform, 0f, 0f, 0f, 0f);
 
             var name = Ui.Label("Name", row.transform, secret ? "？？？" : def.Name, Theme.H4,
-                unlocked ? Theme.Text : (ready ? Theme.Gold : Theme.TextDim), TextAlignmentOptions.Left);
+                unlocked ? Theme.Paper : (ready ? Theme.Gold : Theme.TextDim), TextAlignmentOptions.Left);
             Ui.Fixed(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(96f, 20f), new Vector2(560f, 32f));
 
             // 一行只讲一件事：左边讲条件，右边给状态。
-            // 条件句里的门槛数字来自成就表（「累计造成 1,000 点伤害」），
-            // 后面只补当前读数，不再写一遍「/ 1,000」—— 同一个数字在一行里
-            // 出现两遍，读起来像没填完的表格。
+            // 条件句里的门槛数字来自成就表，后面只补当前读数，不重复写一遍门槛。
             string detail = secret
                 ? "隐藏成就 · 达成后揭晓"
                 : def.IsCounter
@@ -519,15 +545,15 @@ namespace Slime.Game
 
             var text = Ui.Label("Text", row.transform, detail, Theme.Caption,
                 unlocked ? Theme.TextDim : Theme.TextFaint, TextAlignmentOptions.Left);
-            Ui.Fixed(text.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(96f, -20f), new Vector2(880f, 28f));
+            Ui.Fixed(text.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(96f, -20f), new Vector2(980f, 28f));
 
             if (unlocked)
             {
-                var tag = Ui.Rounded("Tag", row.transform, Theme.RadiusS,
-                    Theme.WithAlpha(Theme.AccentDeep, 0.55f), Theme.WithAlpha(Theme.Accent, 0.7f), 1);
-                Ui.Fixed(tag.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-26f, 0f), new Vector2(190f, 46f));
+                var tag = Ui.Ticket("Tag", row.transform, 6,
+                    Theme.WithAlpha(Theme.AccentDeep, 0.35f), Theme.WithAlpha(Theme.Accent, 0.7f), 1);
+                Ui.Fixed(tag.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-26f, 0f), new Vector2(180f, 46f));
 
-                var tagText = Ui.Label("TagText", tag.transform, "已达成", Theme.Caption, Theme.Accent, TextAlignmentOptions.Center);
+                var tagText = Ui.Label("TagText", tag.transform, "已 达 成", Theme.Caption, Theme.Accent, TextAlignmentOptions.Center);
                 Ui.Stretch(tagText.rectTransform, 0f, 0f, 0f, 0f);
                 return;
             }
@@ -539,11 +565,11 @@ namespace Slime.Game
                 return;
             }
 
-            var btn = Ui.TextButton("Buy", row.transform, "兑换 · " + def.TrophyCost + " 奖杯", Theme.Caption,
-                canBuy ? Theme.Gold : Theme.Panel, canBuy ? Theme.BgDeep : Theme.TextFaint,
+            var btn = Ui.TextButton("Buy", row.transform, "兑 换 · " + def.TrophyCost + " 奖 杯", Theme.Caption,
+                canBuy ? Theme.Paper : Theme.Panel, canBuy ? Theme.Ink : Theme.TextFaint,
                 () => Purchase(def));
             btn.interactable = canBuy;
-            Ui.Fixed(btn.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-26f, 0f), new Vector2(230f, 54f));
+            Ui.Fixed(btn.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-26f, 0f), new Vector2(250f, 54f));
         }
 
         /// <summary>千分位整数：成就表里的门槛、行内的读数用同一套写法。</summary>
@@ -569,7 +595,7 @@ namespace Slime.Game
 
         // ---------------------------------------------------------------- 通用
 
-        private static RectTransform MakeScroll(RectTransform parent)
+        private static RectTransform MakeScroll(RectTransform parent, float spacing)
         {
             var viewport = Ui.Node("Viewport", parent);
             var img = viewport.gameObject.AddComponent<Image>();
@@ -585,7 +611,7 @@ namespace Slime.Game
             content.offsetMax = Vector2.zero;
 
             var layout = content.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.spacing = 10f;
+            layout.spacing = spacing;
             layout.padding = new RectOffset(0, 0, 0, 0);
             // 必须让布局组接管宽高，否则 LayoutElement 的尺寸不会被套用，
             // 所有区块的高度都会是 0 而叠在同一位置。

@@ -106,24 +106,30 @@ namespace Slime.Game
         /// <summary>Gove 的对话框挂在屏幕上方，盖住战报行，不压立绘与血条。</summary>
         public void Attach(RectTransform root)
         {
-            var box = Ui.Rounded("GoveBubble", root, Theme.RadiusL,
-                Theme.WithAlpha(Theme.Panel, 0.97f), Theme.WithAlpha(Theme.Accent, 0.7f), 2);
+            var box = Ui.Ticket("GoveBubble", root, 14,
+                Theme.WithAlpha(Theme.Ink, 0.94f), Theme.WithAlpha(Theme.Accent, 0.55f), 1);
             bubble = box.rectTransform;
             Ui.Fixed(bubble, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -130f), new Vector2(1280f, 116f));
+                new Vector2(0f, -104f), new Vector2(1340f, 124f));
+
+            var bar = Ui.Solid("GoveBar", bubble, Theme.Accent);
+            bar.raycastTarget = false;
+            Ui.Fixed(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(0f, 0f), new Vector2(5f, 76f));
 
             var face = Ui.Panel("GoveFace", bubble,
                 SpriteForge.Slime(96, Theme.Accent, Theme.BgDeep, TutorialSeed, true, SlimeFace.Happy),
                 Color.white);
             face.raycastTarget = false;
             Ui.Fixed(face.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(64f, 0f), new Vector2(88f, 88f));
+                new Vector2(56f, 0f), new Vector2(84f, 84f));
 
-            caption = Ui.Label("GoveLine", bubble, string.Empty, Theme.H3, Theme.Text,
+            caption = Ui.Label("GoveLine", bubble, string.Empty, Theme.H3, Theme.Paper,
                 TextAlignmentOptions.Left);
             caption.enableWordWrapping = true;
+            caption.lineSpacing = 6f;
             Ui.Fixed(caption.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(176f, 0f), new Vector2(1056f, 96f));
+                new Vector2(168f, 0f), new Vector2(1130f, 100f));
 
             Say("我是 Gove，一只会教牌的史莱姆。\n今天你只有一张牌：按住它，拖到中间的牌桌再松手。");
         }

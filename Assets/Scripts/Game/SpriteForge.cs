@@ -801,6 +801,64 @@ namespace Slime.Game
             return RoundedRect(diameter, diameter, diameter / 2, fill, border, borderWidth, true);
         }
 
+        /// <summary>
+        /// 切角矩形（四角 45° 平切，可九宫格拉伸）。版式的默认承载形状：
+        /// 平切角比圆角更接近印刷票券与铭牌，边缘不与"面板卡片"的惯性观感混在一起。
+        /// </summary>
+        public static Sprite CutPanel(int cut, Color fill, Color border, int borderWidth)
+        {
+            cut = Mathf.Clamp(cut, 0, 48);
+            int size = Mathf.Max(cut * 2 + 12, 48);
+            string key = string.Format("cut_{0}_{1}_{2}_{3}_{4}", size, cut, ColorKey(fill), ColorKey(border), borderWidth);
+            Sprite cached;
+            if (cache.TryGetValue(key, out cached))
+            {
+                return cached;
+            }
+
+            var canvas = Canvas.Create(size, size);
+            float half = size * 0.5f;
+            float c = cut;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float px = x + 0.5f - half;
+                    float py = y + 0.5f - half;
+                    float dxL = px + half;
+                    float dxR = half - px;
+                    float dyB = py + half;
+                    float dyT = half - py;
+
+                    float edge = Mathf.Min(Mathf.Min(dxL, dxR), Mathf.Min(dyB, dyT));
+                    float chamfer = Mathf.Min(
+                        Mathf.Min(dxL + dyT - c, dxR + dyT - c),
+                        Mathf.Min(dxL + dyB - c, dxR + dyB - c)) * 0.70710678f;
+
+                    float d = Mathf.Min(edge, chamfer);
+                    float aa = Mathf.Clamp01(0.5f + d);
+                    if (aa <= 0f)
+                    {
+                        continue;
+                    }
+
+                    if (borderWidth > 0 && d < borderWidth)
+                    {
+                        canvas.Blend(x, y, border, aa);
+                    }
+                    else
+                    {
+                        canvas.Blend(x, y, fill, aa);
+                    }
+                }
+            }
+
+            float b = cut + 2f;
+            Vector4 nine = new Vector4(b, b, b, b);
+            return Build(key, canvas, nine, 100f);
+        }
+
         public static Sprite Solid()
         {
             const string key = "solid";
@@ -843,6 +901,34 @@ namespace Slime.Game
                 float t = h <= 1 ? 0f : y / (float)(h - 1);
                 float a = Mathf.Lerp(bottomAlpha, topAlpha, t * t);
                 for (int x = 0; x < w; x++)
+                {
+                    canvas.Blend(x, y, color, a);
+                }
+            }
+
+            return Build(key, canvas, Vector4.zero, 100f);
+        }
+
+        /// <summary>横向渐变：左缘重、右缘轻，用作左对齐排版文字下的压暗底。</summary>
+        public static Sprite ScrimH(int w, int h, Color color, float leftAlpha, float rightAlpha)
+        {
+            w = Mathf.Max(8, w);
+            h = Mathf.Max(8, h);
+            int la = Mathf.RoundToInt(Mathf.Clamp01(leftAlpha) * 100f);
+            int ra = Mathf.RoundToInt(Mathf.Clamp01(rightAlpha) * 100f);
+            string key = "scrimh_" + w + "x" + h + "_" + ColorKey(color) + "_" + la + "_" + ra;
+            Sprite cached;
+            if (cache.TryGetValue(key, out cached))
+            {
+                return cached;
+            }
+
+            var canvas = Canvas.Create(w, h);
+            for (int x = 0; x < w; x++)
+            {
+                float t = w <= 1 ? 0f : x / (float)(w - 1);
+                float a = Mathf.Lerp(leftAlpha, rightAlpha, t * t * (3f - 2f * t));
+                for (int y = 0; y < h; y++)
                 {
                     canvas.Blend(x, y, color, a);
                 }

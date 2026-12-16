@@ -216,12 +216,19 @@ namespace Slime.Game
             fadeImage = Ui.Solid("FadeFill", FadeLayer, Theme.WithAlpha(Theme.BgDeep, 0f));
             fadeImage.raycastTarget = false;
 
-            toastBox = Ui.Rounded("ToastBox", OverlayLayer, Theme.RadiusM,
-                Theme.WithAlpha(Theme.PanelRaised, 0.97f), Theme.WithAlpha(Theme.Accent, 0.55f), 2);
-            Ui.Fixed(toastBox.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -100f), new Vector2(780f, 68f));
+            toastBox = Ui.Ticket("ToastBox", OverlayLayer, 8,
+                Theme.WithAlpha(Theme.Ink, 0.94f), Theme.WithAlpha(Theme.Paper, 0.24f), 1);
+            Ui.Fixed(toastBox.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(760f, 58f));
 
-            toastLabel = Ui.Label("Toast", toastBox.transform, string.Empty, Theme.H4, Theme.Text, TextAlignmentOptions.Center);
-            Ui.Stretch(toastLabel.rectTransform, 22f, 8f, 22f, 8f);
+            var toastMark = Ui.Solid("ToastMark", toastBox.transform, Theme.Accent);
+            toastMark.raycastTarget = false;
+            toastMark.rectTransform.anchorMin = new Vector2(0f, 0f);
+            toastMark.rectTransform.anchorMax = new Vector2(0f, 1f);
+            toastMark.rectTransform.offsetMin = new Vector2(0f, 0f);
+            toastMark.rectTransform.offsetMax = new Vector2(5f, 0f);
+
+            toastLabel = Ui.Label("Toast", toastBox.transform, string.Empty, Theme.H4, Theme.Paper, TextAlignmentOptions.Center);
+            Ui.Stretch(toastLabel.rectTransform, 24f, 6f, 22f, 6f);
             toastBox.gameObject.SetActive(false);
         }
 
@@ -396,25 +403,39 @@ namespace Slime.Game
         /// </summary>
         public void ShowConfirm(string message, string confirmCaption, string cancelCaption, Action onConfirm)
         {
-            var shade = Ui.Solid("ConfirmShade", OverlayLayer, new Color(0f, 0f, 0f, 0.72f), true);
+            var shade = Ui.Solid("ConfirmShade", OverlayLayer, Theme.WithAlpha(Theme.BgDeep, 0.82f), true);
             shade.rectTransform.SetAsLastSibling();
 
-            var panel = Ui.Rounded("ConfirmPanel", shade.transform, Theme.RadiusL,
-                Theme.WithAlpha(Theme.Panel, 0.99f), Theme.WithAlpha(Theme.Danger, 0.7f), 2);
+            var panel = Ui.Ticket("ConfirmPanel", shade.transform, 18,
+                Theme.WithAlpha(Theme.PanelRaised, 0.99f), Theme.WithAlpha(Theme.Paper, 0.18f), 1);
             Ui.Fixed(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(880f, 340f));
+                Vector2.zero, new Vector2(860f, 340f));
             Tween.PopIn(panel.rectTransform, 0f, 0.9f);
 
+            // 左上朱红短杠 + 小标，说明这是需要停一下的确认，而不是普通弹层
+            var mark = Ui.Solid("ConfirmMark", panel.transform, Theme.Seal);
+            mark.raycastTarget = false;
+            Ui.Fixed(mark.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(56f, -54f), new Vector2(72f, 5f));
+
             var text = Ui.Label("Message", panel.transform, message, Theme.H3,
-                Theme.Text, TextAlignmentOptions.Center);
+                Theme.Paper, TextAlignmentOptions.TopLeft);
             text.enableWordWrapping = true;
-            Ui.Fixed(text.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 46f), new Vector2(780f, 110f));
+            Ui.Fixed(text.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(56f, -84f), new Vector2(740f, 124f));
 
             var close = new Action(() => UnityEngine.Object.Destroy(shade.gameObject));
 
-            var confirm = Ui.TextButton("Confirm", panel.transform, confirmCaption, Theme.H3,
-                Theme.Danger, Theme.Text, () =>
+            var cancel = Ui.GhostButton("Cancel", panel.transform, cancelCaption, Theme.Body, () =>
+            {
+                Audio.PlaySfx("ui_back");
+                close();
+            });
+            Ui.Fixed(cancel.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f),
+                new Vector2(-320f, 40f), new Vector2(240f, 64f));
+
+            var confirm = Ui.TextButton("Confirm", panel.transform, confirmCaption, Theme.Body,
+                Theme.Seal, Theme.Paper, () =>
                 {
                     Audio.PlaySfx("ui_click");
                     close();
@@ -423,17 +444,8 @@ namespace Slime.Game
                         onConfirm();
                     }
                 });
-            Ui.Fixed(confirm.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(-200f, 36f), new Vector2(340f, 76f));
-
-            var cancel = Ui.TextButton("Cancel", panel.transform, cancelCaption, Theme.H3,
-                Theme.PanelRaised, Theme.TextDim, () =>
-                {
-                    Audio.PlaySfx("ui_back");
-                    close();
-                });
-            Ui.Fixed(cancel.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(200f, 36f), new Vector2(340f, 76f));
+            Ui.Fixed(confirm.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f),
+                new Vector2(-56f, 40f), new Vector2(240f, 64f));
         }
 
         public void Toast(string message)
@@ -446,7 +458,7 @@ namespace Slime.Game
             toastLabel.text = message;
             toastBox.gameObject.SetActive(true);
             toastLabel.gameObject.SetActive(true);
-            toastLabel.color = Theme.Text;
+            toastLabel.color = Theme.Paper;
             toastBox.color = Color.white;
 
             toasts.Clear();
@@ -470,7 +482,7 @@ namespace Slime.Game
             }
 
             float alpha = age < 1.4f ? 1f : Mathf.Clamp01(1f - (age - 1.4f) / 0.8f);
-            var textColor = Theme.Text;
+            var textColor = Theme.Paper;
             textColor.a = alpha;
             toasts[0].label.color = textColor;
 
