@@ -214,6 +214,10 @@ namespace Slime.DevTools
                     app.Replace(new CodexScreen(CodexScreen.Tab.Cards));
                     break;
 
+                case "codex-enemies":
+                    app.Replace(new CodexScreen(CodexScreen.Tab.Enemies));
+                    break;
+
                 case "codex-mech":
                     app.Replace(new CodexScreen(CodexScreen.Tab.Mechanics));
                     break;

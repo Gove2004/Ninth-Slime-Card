@@ -64,6 +64,8 @@ namespace Slime.Core
         public readonly List<int> RunDeckGrowth = new List<int>();
 
         public readonly HashSet<int> DiscoveredCards = new HashSet<int>();
+        /// <summary>已遭遇过的敌人模板 id，用于敌人图鉴。只增不减，清档时一并清空。</summary>
+        public readonly HashSet<string> DiscoveredEnemies = new HashSet<string>();
         public readonly HashSet<string> Unlocked = new HashSet<string>();
         public readonly Dictionary<string, long> Counters = new Dictionary<string, long>();
         public readonly HashSet<string> Flags = new HashSet<string>();
@@ -92,6 +94,14 @@ namespace Slime.Core
         public void Discover(int cardId)
         {
             DiscoveredCards.Add(cardId);
+        }
+
+        public void DiscoverEnemy(string enemyId)
+        {
+            if (!string.IsNullOrEmpty(enemyId))
+            {
+                DiscoveredEnemies.Add(enemyId);
+            }
         }
 
         /// <summary>
@@ -156,6 +166,8 @@ namespace Slime.Core
             }
 
             sb.Append('\n');
+
+            sb.Append("enemies=").Append(string.Join(",", ToArray(DiscoveredEnemies))).Append('\n');
 
             sb.Append("unlocked=").Append(string.Join(",", ToArray(Unlocked))).Append('\n');
             sb.Append("flags=").Append(string.Join(",", ToArray(Flags))).Append('\n');
@@ -269,6 +281,14 @@ namespace Slime.Core
                             {
                                 meta.DiscoveredCards.Add(id);
                             }
+                        }
+
+                        break;
+
+                    case "enemies":
+                        foreach (var piece in Split(value))
+                        {
+                            meta.DiscoveredEnemies.Add(piece);
                         }
 
                         break;

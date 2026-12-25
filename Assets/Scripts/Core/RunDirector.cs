@@ -520,6 +520,11 @@ namespace Slime.Core
         {
             var enemy = BuildEnemy();
             LastEnemy = enemy;
+            // 图鉴记录放在真正开战这一刻：NextEnemyPreview 只是预览，不该提前揭开未遭遇的敌人。
+            if (enemy != null)
+            {
+                Meta.DiscoverEnemy(enemy.Id);
+            }
             LastWasElite = ActiveKind == NodeKind.Elite;
             LastWasBoss = ActiveKind == NodeKind.Boss;
             LastWasHiddenBoss = enemy != null && EnemyRoster.IsHiddenBoss(enemy.Id);

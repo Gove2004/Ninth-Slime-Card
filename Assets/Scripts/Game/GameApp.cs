@@ -308,31 +308,57 @@ namespace Slime.Game
         }
 
         /// <summary>
-        /// 清掉存档里指向「已不在当前卡池」的卡牌记录。
+        /// 清掉存档里指向「已不在当前卡池 / 怪物表」的图鉴记录。
         ///
-        /// 图鉴进度是直接数 DiscoveredCards.Count，而这个集合只增不减：
-        /// 卡池换过几轮后，旧卡的 id 会一直堆在里面，界面于是显示成
-        /// 「155 / 144」——进度比总数还多。载入后按现卡池过一遍即可。
+        /// 图鉴进度是直接数集合元素个数，而集合只增不减：
+        /// 卡池或怪物表换过几轮后，旧 id 会一直堆在里面，界面于是显示成
+        /// 「155 / 144」——进度比总数还多。载入后按当前数据过一遍即可。
         /// </summary>
         private void PruneDiscoveries()
         {
-            if (Meta == null || Cards == null || Meta.DiscoveredCards.Count == 0)
+            if (Meta == null)
             {
                 return;
             }
 
-            var alive = new HashSet<int>();
-            var all = Cards.All;
-            for (int i = 0; i < all.Count; i++)
+            bool dirty = false;
+            if (Cards != null && Meta.DiscoveredCards.Count > 0)
             {
-                alive.Add(all[i].Id);
+                var alive = new HashSet<int>();
+                var all = Cards.All;
+                for (int i = 0; i < all.Count; i++)
+                {
+                    alive.Add(all[i].Id);
+                }
+
+                int removed = Meta.DiscoveredCards.RemoveWhere(id => !alive.Contains(id));
+                if (removed > 0)
+                {
+                    dirty = true;
+                    Debug.Log("图鉴清理：移除 " + removed + " 条已不在卡池的卡牌记录");
+                }
             }
 
-            int removed = Meta.DiscoveredCards.RemoveWhere(id => !alive.Contains(id));
-            if (removed > 0)
+            if (Meta.DiscoveredEnemies.Count > 0)
+            {
+                var aliveEnemies = new HashSet<string>();
+                var enemies = EnemyRoster.All;
+                for (int i = 0; i < enemies.Count; i++)
+                {
+                    aliveEnemies.Add(enemies[i].Id);
+                }
+
+                int removed = Meta.DiscoveredEnemies.RemoveWhere(id => !aliveEnemies.Contains(id));
+                if (removed > 0)
+                {
+                    dirty = true;
+                    Debug.Log("图鉴清理：移除 " + removed + " 条已不在怪物表的敌人记录");
+                }
+            }
+
+            if (dirty)
             {
                 PersistMeta();
-                Debug.Log("图鉴清理：移除 " + removed + " 条已不在卡池的卡牌记录");
             }
         }
 

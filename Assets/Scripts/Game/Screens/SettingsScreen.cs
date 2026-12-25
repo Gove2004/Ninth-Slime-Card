@@ -197,6 +197,7 @@ namespace Slime.Game
             meta.Wins = 0;
             meta.Losses = 0;
             meta.DiscoveredCards.Clear();
+            meta.DiscoveredEnemies.Clear();
             meta.Unlocked.Clear();
             meta.Counters.Clear();
             meta.Flags.Clear();

@@ -6,18 +6,24 @@ using UnityEngine.UI;
 
 namespace Slime.Game
 {
-    /// <summary>档案屏：卡牌图鉴（按系列分组）+ 机制说明 + 成就档案（用奖杯兑换）。</summary>
+    /// <summary>档案屏：卡牌图鉴（按系列分组，可折叠）+ 敌人图鉴 + 机制说明 + 成就档案（用奖杯兑换）。</summary>
     public sealed class CodexScreen : Screen
     {
         public enum Tab
         {
             Cards = 0,
-            Mechanics = 1,
-            Achievements = 2
+            Enemies = 1,
+            Mechanics = 2,
+            Achievements = 3
         }
 
         private readonly Tab initialTab;
         private RectTransform body;
+
+        // 折叠状态跨页签切换保留；每次重建卡片页时只重新填下面这两张映射。
+        private readonly HashSet<CardSeries> collapsed = new HashSet<CardSeries>();
+        private readonly Dictionary<CardSeries, RectTransform> seriesGrids = new Dictionary<CardSeries, RectTransform>();
+        private readonly Dictionary<CardSeries, TextMeshProUGUI> seriesToggles = new Dictionary<CardSeries, TextMeshProUGUI>();
 
         public CodexScreen(Tab tab)
         {
@@ -63,6 +69,10 @@ namespace Slime.Game
             {
                 BuildCards(content);
             }
+            else if (tab == Tab.Enemies)
+            {
+                BuildEnemies(content);
+            }
             else if (tab == Tab.Mechanics)
             {
                 BuildMechanics(content);
@@ -97,14 +107,30 @@ namespace Slime.Game
                 }
             }
 
+            int totalEnemies = 0;
+            int foundEnemies = 0;
+            var enemies = EnemyRoster.All;
+            for (int i = 0; i < enemies.Count; i++)
+            {
+                totalEnemies++;
+                if (App.Meta.DiscoveredEnemies.Contains(enemies[i].Id))
+                {
+                    foundEnemies++;
+                }
+            }
+
             TabButton("TabCards", 0f, 330f, active == Tab.Cards,
                 "卡 牌 图 鉴  " + foundCards + " / " + totalCards,
                 () => Show(Tab.Cards));
 
-            TabButton("TabMech", 342f, 240f, active == Tab.Mechanics,
+            TabButton("TabEnemies", 342f, 330f, active == Tab.Enemies,
+                "敌 人 图 鉴  " + foundEnemies + " / " + totalEnemies,
+                () => Show(Tab.Enemies));
+
+            TabButton("TabMech", 684f, 240f, active == Tab.Mechanics,
                 "机 制 说 明", () => Show(Tab.Mechanics));
 
-            TabButton("TabAchi", 594f, 330f, active == Tab.Achievements,
+            TabButton("TabAchi", 936f, 330f, active == Tab.Achievements,
                 "成 就 档 案  " + App.Meta.Unlocked.Count + " / " + totalAchievements,
                 () => Show(Tab.Achievements));
         }
@@ -142,6 +168,8 @@ namespace Slime.Game
 
         private void BuildCards(RectTransform parent)
         {
+            seriesGrids.Clear();
+            seriesToggles.Clear();
             var content = MakeScroll(parent, 8f);
 
             for (int s = 0; s < Series.All.Length; s++)
@@ -155,7 +183,9 @@ namespace Slime.Game
                 }
 
                 BuildSeriesHeader(content, series, list);
-                BuildSeriesGrid(content, list);
+                RectTransform grid = BuildSeriesGrid(content, list);
+                seriesGrids[series] = grid;
+                grid.gameObject.SetActive(!collapsed.Contains(series));
             }
 
             Ui.Node("Filler", content);
@@ -164,6 +194,7 @@ namespace Slime.Game
         private void BuildSeriesHeader(RectTransform parent, CardSeries series, List<CardDef> list)
         {
             Color color = Theme.SeriesColor(series);
+            bool isCollapsed = collapsed.Contains(series);
 
             int shown = 0;
             for (int i = 0; i < list.Count; i++)
@@ -175,8 +206,19 @@ namespace Slime.Game
             }
 
             var header = Ui.Ticket("SeriesHeader", parent, 10,
-                Theme.WithAlpha(Theme.Darken(color, 0.78f), 0.95f), Theme.WithAlpha(color, 0.6f), 1);
+                Theme.WithAlpha(Theme.Darken(color, 0.78f), 0.95f), Theme.WithAlpha(color, 0.6f), 1, true);
             Ui.FixedSize(header.gameObject, 1660f, 64f);
+
+            // 整条标题就是折叠开关：系列多、牌多时先收起来再找想看的那个系列。
+            var btn = header.gameObject.AddComponent<Button>();
+            btn.targetGraphic = header;
+            var colors = btn.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(1.12f, 1.12f, 1.12f, 1f);
+            colors.pressedColor = new Color(0.86f, 0.86f, 0.86f, 1f);
+            colors.fadeDuration = 0.08f;
+            btn.colors = colors;
+            btn.onClick.AddListener(() => ToggleSeries(series));
 
             var glyph = Ui.Panel("Glyph", header.transform, SpriteForge.SeriesGlyph(96, Theme.Lighten(color, 0.2f), series), Color.white);
             Ui.Fixed(glyph.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(26f, 0f), new Vector2(36f, 36f));
@@ -188,7 +230,48 @@ namespace Slime.Game
 
             var count = Ui.Label("Count", header.transform, "已 发 现 " + shown + " / " + list.Count, Theme.Body,
                 shown == list.Count ? Theme.Lighten(color, 0.25f) : Theme.TextDim, TextAlignmentOptions.Right);
-            Ui.Fixed(count.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-26f, 0f), new Vector2(280f, 34f));
+            Ui.Fixed(count.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-152f, 0f), new Vector2(300f, 34f));
+
+            var toggle = Ui.Ticket("Toggle", header.transform, 6,
+                Theme.WithAlpha(color, isCollapsed ? 0.30f : 0.14f),
+                Theme.WithAlpha(color, isCollapsed ? 0.9f : 0.6f), 1);
+            Ui.Fixed(toggle.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(112f, 40f));
+
+            var toggleText = Ui.Label("ToggleText", toggle.transform, isCollapsed ? "展 开" : "收 起", Theme.Caption,
+                Theme.Lighten(color, 0.35f), TextAlignmentOptions.Center);
+            toggleText.characterSpacing = 2f;
+            Ui.Stretch(toggleText.rectTransform, 4f, 0f, 4f, 0f);
+            seriesToggles[series] = toggleText;
+        }
+
+        private void ToggleSeries(CardSeries series)
+        {
+            App.Audio.PlaySfx("ui_click");
+
+            bool isCollapsed;
+            if (collapsed.Contains(series))
+            {
+                collapsed.Remove(series);
+                isCollapsed = false;
+            }
+            else
+            {
+                collapsed.Add(series);
+                isCollapsed = true;
+            }
+
+            RectTransform grid;
+            if (seriesGrids.TryGetValue(series, out grid) && grid != null)
+            {
+                // 直接开关整块网格：滚动区是竖向布局，隐藏后自动收掉占位，其他系列不会留空洞。
+                grid.gameObject.SetActive(!isCollapsed);
+            }
+
+            TextMeshProUGUI label;
+            if (seriesToggles.TryGetValue(series, out label) && label != null)
+            {
+                label.text = isCollapsed ? "展 开" : "收 起";
+            }
         }
 
         // 图鉴格子按战斗里那张牌的实际尺寸放大到整格，保证卡面文字在手机横屏可读。
@@ -200,7 +283,7 @@ namespace Slime.Game
         /// <summary>卡面从常量尺寸放大到格宽所需的倍数。</summary>
         private const float CardScale = CellW / CardView.W;
 
-        private void BuildSeriesGrid(RectTransform parent, List<CardDef> list)
+        private RectTransform BuildSeriesGrid(RectTransform parent, List<CardDef> list)
         {
             int rows = (list.Count + Columns - 1) / Columns;
 
@@ -226,6 +309,7 @@ namespace Slime.Game
 
             Ui.FixedSize(gridNode.gameObject, Columns * CellW + (Columns - 1) * CellGap,
                 rows * CellH + (rows - 1) * CellGap);
+            return gridNode;
         }
 
         private void BuildCardTile(RectTransform parent, CardDef def)
@@ -384,6 +468,413 @@ namespace Slime.Game
                 case CardKind.Curse: return "诅咒";
                 default: return string.Empty;
             }
+        }
+
+        // ---------------------------------------------------------------- 敌人图鉴
+
+        /// <summary>数据上归第四章，但只在节日内容与无限年轮换中出现的敌人，单独成节。</summary>
+        private static readonly string[] FestivalEnemyIds =
+        {
+            "c4_firecracker", "c4_lantern", "elite_nian_painting", "elite_snow_beast", "boss_nian", "boss_slime_nine"
+        };
+
+        private void BuildEnemies(RectTransform parent)
+        {
+            var content = MakeScroll(parent, 10f);
+            var all = EnemyRoster.All;
+
+            BuildEnemySection(content, EnemyRoster.ChapterNames[0], Theme.Accent, CollectEnemies(all, 1));
+            BuildEnemySection(content, EnemyRoster.ChapterNames[1], Theme.SeriesArcane, CollectEnemies(all, 2));
+            BuildEnemySection(content, EnemyRoster.ChapterNames[2], Theme.SeriesBlade, CollectEnemies(all, 3));
+            BuildEnemySection(content, EnemyRoster.ChapterNames[3], Theme.SeriesDark, CollectEnemies(all, 4));
+            BuildEnemySection(content, "新春 · 一周年特别篇", Theme.SeriesSpring, CollectSpecialEnemies(all));
+            BuildEnemySection(content, "异闻首领", Theme.Gold, CollectHiddenEnemies(all));
+
+            Ui.Node("Filler", content);
+        }
+
+        private static bool IsFestivalEnemy(string id)
+        {
+            for (int i = 0; i < FestivalEnemyIds.Length; i++)
+            {
+                if (string.Equals(FestivalEnemyIds[i], id, System.StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static List<EnemyDef> CollectEnemies(IReadOnlyList<EnemyDef> all, int chapter)
+        {
+            var list = new List<EnemyDef>();
+            for (int i = 0; i < all.Count; i++)
+            {
+                var e = all[i];
+                if (e.Chapter != chapter || EnemyRoster.IsHiddenBoss(e.Id) || IsFestivalEnemy(e.Id))
+                {
+                    continue;
+                }
+
+                list.Add(e);
+            }
+
+            return list;
+        }
+
+        private static List<EnemyDef> CollectSpecialEnemies(IReadOnlyList<EnemyDef> all)
+        {
+            var list = new List<EnemyDef>();
+            for (int i = 0; i < FestivalEnemyIds.Length; i++)
+            {
+                for (int j = 0; j < all.Count; j++)
+                {
+                    if (all[j].Id == FestivalEnemyIds[i])
+                    {
+                        list.Add(all[j]);
+                        break;
+                    }
+                }
+            }
+
+            return list;
+        }
+
+        private static List<EnemyDef> CollectHiddenEnemies(IReadOnlyList<EnemyDef> all)
+        {
+            var list = new List<EnemyDef>();
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (EnemyRoster.IsHiddenBoss(all[i].Id))
+                {
+                    list.Add(all[i]);
+                }
+            }
+
+            return list;
+        }
+
+        private static string RoleName(EnemyDef def)
+        {
+            if (EnemyRoster.IsHiddenBoss(def.Id)) return "异闻";
+            if (def.IsBoss) return "首领";
+            if (def.IsElite) return "精英";
+            return "普通";
+        }
+
+        private static Color RoleColor(EnemyDef def)
+        {
+            if (EnemyRoster.IsHiddenBoss(def.Id)) return Theme.Gold;
+            if (def.IsBoss) return Theme.Danger;
+            if (def.IsElite) return Theme.Gold;
+            return Theme.TextFaint;
+        }
+
+        private void BuildEnemySection(RectTransform parent, string caption, Color accent, List<EnemyDef> list)
+        {
+            if (list.Count == 0)
+            {
+                return;
+            }
+
+            int shown = 0;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (App.Meta.DiscoveredEnemies.Contains(list[i].Id))
+                {
+                    shown++;
+                }
+            }
+
+            var header = Ui.Ticket("EnemySection", parent, 10,
+                Theme.WithAlpha(Theme.Darken(accent, 0.78f), 0.95f), Theme.WithAlpha(accent, 0.55f), 1);
+            Ui.FixedSize(header.gameObject, 1660f, 64f);
+
+            var bar = Ui.Solid("Bar", header.transform, accent);
+            bar.raycastTarget = false;
+            Ui.Fixed(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(26f, 0f), new Vector2(5f, 34f));
+
+            var name = Ui.Label("Name", header.transform, caption, Theme.H3, Theme.Lighten(accent, 0.4f), TextAlignmentOptions.Left);
+            name.characterSpacing = 2f;
+            Ui.Fixed(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(48f, 0f), new Vector2(900f, 40f));
+
+            var count = Ui.Label("Count", header.transform, "已 遭 遇 " + shown + " / " + list.Count, Theme.Body,
+                shown == list.Count ? Theme.Lighten(accent, 0.25f) : Theme.TextDim, TextAlignmentOptions.Right);
+            Ui.Fixed(count.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-26f, 0f), new Vector2(300f, 34f));
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                BuildEnemyRow(parent, list[i]);
+            }
+        }
+
+        private void BuildEnemyRow(RectTransform parent, EnemyDef def)
+        {
+            bool known = App.Meta.DiscoveredEnemies.Contains(def.Id);
+            Color accent = Theme.SeriesColor(def.Accent);
+
+            var row = Ui.Ticket("Enemy" + def.Id, parent, 10,
+                Theme.WithAlpha(Theme.PanelSunken, 1f),
+                Theme.WithAlpha(known ? accent : Theme.Border, known ? 0.34f : 0.46f), 1, known);
+            Ui.FixedSize(row.gameObject, 1600f, 112f);
+
+            if (known)
+            {
+                var btn = row.gameObject.AddComponent<Button>();
+                btn.targetGraphic = row;
+                var colors = btn.colors;
+                colors.normalColor = Color.white;
+                colors.highlightedColor = new Color(1.12f, 1.12f, 1.12f, 1f);
+                colors.pressedColor = new Color(0.86f, 0.86f, 0.86f, 1f);
+                colors.fadeDuration = 0.08f;
+                btn.colors = colors;
+                btn.onClick.AddListener(() =>
+                {
+                    App.Audio.PlaySfx("ui_click");
+                    ShowEnemyDetail(def);
+                });
+            }
+
+            var stripe = Ui.Solid("Stripe", row.transform, known ? Theme.WithAlpha(accent, 0.9f) : Theme.WithAlpha(Theme.Border, 0.9f));
+            stripe.raycastTarget = false;
+            Ui.Fixed(stripe.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 4f), new Vector2(5f, 104f));
+
+            var frame = Ui.Ticket("Portrait", row.transform, 10,
+                Theme.WithAlpha(Theme.Panel, 1f), Theme.WithAlpha(known ? accent : Theme.Border, 0.35f), 1);
+            Ui.Fixed(frame.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(24f, 0f), new Vector2(96f, 96f));
+
+            if (known)
+            {
+                Sprite art = ArtLib.Monster(def.Sprite);
+                if (art == null)
+                {
+                    art = SpriteForge.Slime(88, accent, Theme.BgDeep, def.Seed, def.IsBoss || def.IsElite, SlimeFace.Fierce);
+                }
+
+                var portrait = Ui.Panel("Art", frame.transform, art, Color.white);
+                portrait.preserveAspect = true;
+                Ui.Stretch(portrait.rectTransform, 4f, 4f, 4f, 4f);
+            }
+            else
+            {
+                var mark = Ui.Label("Mark", frame.transform, "？", Theme.H3, Theme.TextFaint, TextAlignmentOptions.Center);
+                Ui.Stretch(mark.rectTransform, 0f, 0f, 0f, 0f);
+            }
+
+            string title = known ? def.Name : "？？？";
+            var name = Ui.Label("Name", row.transform, title, Theme.H4, known ? Theme.Paper : Theme.TextDim, TextAlignmentOptions.Left);
+            Ui.Fixed(name.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(142f, -18f), new Vector2(760f, 34f));
+
+            string line = known ? def.Family + " · " + def.Blurb : "尚 未 遭 遇 · 在 战 斗 中 遇 见 后 记 录";
+            var sub = Ui.Label("Sub", row.transform, line, Theme.Caption, known ? Theme.TextDim : Theme.TextFaint, TextAlignmentOptions.Left);
+            Ui.Fixed(sub.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(142f, -58f), new Vector2(1140f, 30f));
+
+            var role = Ui.Label("Role", row.transform, known ? RoleName(def) : "未 解 锁", Theme.Caption,
+                known ? RoleColor(def) : Theme.TextFaint, TextAlignmentOptions.Right);
+            role.characterSpacing = 4f;
+            Ui.Fixed(role.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-26f, -20f), new Vector2(260f, 30f));
+
+            if (known)
+            {
+                var hp = Ui.Label("Hp", row.transform, "生 命 " + def.Hp, Theme.Caption, Theme.TextDim, TextAlignmentOptions.Right);
+                Ui.Fixed(hp.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-26f, -58f), new Vector2(260f, 30f));
+            }
+        }
+
+        private void ShowEnemyDetail(EnemyDef def)
+        {
+            var overlay = Ui.Solid("EnemyOverlay", Root, new Color(0.02f, 0.03f, 0.04f, 0.86f), true);
+            overlay.rectTransform.SetAsLastSibling();
+            overlay.gameObject.AddComponent<Button>().onClick.AddListener(() => Object.Destroy(overlay.gameObject));
+
+            Color accent = Theme.SeriesColor(def.Accent);
+            var panel = Ui.Ticket("EnemyPanel", overlay.transform, 18,
+                Theme.WithAlpha(Theme.Panel, 0.99f), Theme.WithAlpha(Theme.Paper, 0.2f), 1, true);
+            Ui.Fixed(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1080f, 760f));
+            Tween.PopIn(panel.rectTransform, 0f, 0.9f);
+
+            // 点面板本身不该关闭，否则看招式时误触就没了
+            panel.gameObject.AddComponent<Button>().onClick.AddListener(() => { });
+
+            var stripe = Ui.Solid("Stripe", panel.transform, accent);
+            stripe.raycastTarget = false;
+            Ui.Fixed(stripe.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(12f, 16f), new Vector2(5f, -32f));
+
+            var title = Ui.Label("Title", panel.transform, def.Name, Theme.H2, Theme.Paper, TextAlignmentOptions.Left);
+            title.characterSpacing = 2f;
+            Ui.Fixed(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(42f, -34f), new Vector2(480f, 50f));
+
+            string meta = EnemyRoster.ChapterNames[EnemyRoster.ClampChapter(def.Chapter) - 1] + " · " + def.Family + " · " + RoleName(def);
+            var metaLabel = Ui.Label("Meta", panel.transform, meta, Theme.Body, Theme.Lighten(accent, 0.3f), TextAlignmentOptions.Right);
+            Ui.Fixed(metaLabel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, -40f), new Vector2(520f, 34f));
+
+            var frame = Ui.Ticket("Portrait", panel.transform, 14, Theme.PanelSunken, Theme.WithAlpha(accent, 0.45f), 1);
+            Ui.Fixed(frame.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(42f, -112f), new Vector2(272f, 272f));
+
+            Sprite art = ArtLib.Monster(def.Sprite);
+            if (art == null)
+            {
+                art = SpriteForge.Slime(248, accent, Theme.BgDeep, def.Seed, def.IsBoss || def.IsElite, SlimeFace.Fierce);
+            }
+
+            var portrait = Ui.Panel("Art", frame.transform, art, Color.white);
+            portrait.preserveAspect = true;
+            Ui.Stretch(portrait.rectTransform, 6f, 6f, 6f, 6f);
+
+            var hpLabel = Ui.Label("Hp", panel.transform, "生 命  " + def.Hp, Theme.Body, Theme.Paper, TextAlignmentOptions.Left);
+            hpLabel.characterSpacing = 2f;
+            Ui.Fixed(hpLabel.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(46f, -406f), new Vector2(280f, 34f));
+
+            string actionText = def.ActionsPerTurn > 1 ? "每 回 合 行 动 2 次" : "每 回 合 行 动 1 次";
+            var actionLabel = Ui.Label("Action", panel.transform, actionText, Theme.Caption, Theme.TextDim, TextAlignmentOptions.Left);
+            Ui.Fixed(actionLabel.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(46f, -446f), new Vector2(280f, 30f));
+
+            float leftY = -500f;
+            if (def.StartStatuses.Count > 0)
+            {
+                var startTitle = Ui.Label("StartTitle", panel.transform, "开 场 状 态", Theme.Caption, Theme.TextFaint, TextAlignmentOptions.Left);
+                startTitle.characterSpacing = 4f;
+                Ui.Fixed(startTitle.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(46f, leftY), new Vector2(280f, 30f));
+                leftY -= 38f;
+
+                foreach (var pair in def.StartStatuses)
+                {
+                    string desc = Statuses.Describe(pair.Key, pair.Value);
+                    Color sc = Statuses.IsBuff(pair.Key) ? Theme.Accent : Theme.Danger;
+                    float sh = Mathf.Max(30f, Ui.MeasureTextHeight(desc, 272f, Theme.Caption));
+                    var st = Ui.Label("Start", panel.transform, desc, Theme.Caption, sc, TextAlignmentOptions.TopLeft);
+                    st.textWrappingMode = TextWrappingModes.Normal;
+                    Ui.Fixed(st.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(46f, leftY), new Vector2(272f, sh));
+                    leftY -= sh + 8f;
+                }
+            }
+
+            // 右侧：简介 + 招式清单（行高由文案行数决定，长说明不会被裁）
+            const float rightX = 356f;
+            const float rightW = 672f;
+            float blurbH = Mathf.Max(34f, Ui.MeasureTextHeight(def.Blurb, rightW, Theme.Body));
+            var blurb = Ui.Label("Blurb", panel.transform, def.Blurb, Theme.Body, Theme.Paper, TextAlignmentOptions.TopLeft);
+            blurb.textWrappingMode = TextWrappingModes.Normal;
+            Ui.Fixed(blurb.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(rightX, -116f), new Vector2(rightW, blurbH));
+
+            float movesTitleY = -116f - blurbH - 22f;
+            var movesTitle = Ui.Label("MovesTitle", panel.transform, "招 式", Theme.Caption, Theme.TextFaint, TextAlignmentOptions.Left);
+            movesTitle.characterSpacing = 4f;
+            Ui.Fixed(movesTitle.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(rightX, movesTitleY), new Vector2(rightW, 30f));
+
+            float listTop = movesTitleY - 40f;
+            float listH = 760f + listTop - 96f;
+            RectTransform listContent;
+            var scroll = Ui.VerticalScroll("MoveList", panel.transform, out listContent);
+            Ui.Fixed(scroll.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f),
+                new Vector2(rightX, 96f), new Vector2(rightW, listH));
+
+            for (int i = 0; i < def.Moves.Count; i++)
+            {
+                BuildEnemyMoveRow(listContent, def.Moves[i], rightW - 8f);
+            }
+
+            var close = Ui.GhostButton("Close", panel.transform, "关 闭", Theme.Body,
+                () => Object.Destroy(overlay.gameObject));
+            Ui.Fixed(close.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
+                new Vector2(0f, 26f), new Vector2(240f, 56f));
+        }
+
+        private void BuildEnemyMoveRow(RectTransform parent, EnemyMove move, float width)
+        {
+            Color kindColor = MoveKindColor(move.Kind);
+            string summary = DescribeEnemyMove(move);
+            float descH = Mathf.Max(30f, Ui.MeasureTextHeight(summary, width - 40f, Theme.Caption));
+            float height = 54f + descH + 16f;
+
+            var row = Ui.Ticket("Move", parent, 10, Theme.WithAlpha(Theme.Panel, 0.85f), Theme.WithAlpha(kindColor, 0.28f), 1);
+            Ui.FixedSize(row.gameObject, width, height);
+
+            var stripe = Ui.Solid("Stripe", row.transform, Theme.WithAlpha(kindColor, 0.85f));
+            stripe.raycastTarget = false;
+            Ui.Fixed(stripe.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 4f), new Vector2(5f, height - 8f));
+
+            var name = Ui.Label("Name", row.transform, move.Label, Theme.H4, Theme.Paper, TextAlignmentOptions.Left);
+            Ui.Fixed(name.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(22f, -12f), new Vector2(width - 240f, 34f));
+
+            var kind = Ui.Label("Kind", row.transform, MoveKindName(move.Kind), Theme.Caption, kindColor, TextAlignmentOptions.Right);
+            kind.characterSpacing = 2f;
+            Ui.Fixed(kind.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-20f, -14f), new Vector2(200f, 30f));
+
+            var desc = Ui.Label("Desc", row.transform, summary, Theme.Caption, Theme.TextDim, TextAlignmentOptions.TopLeft);
+            desc.textWrappingMode = TextWrappingModes.Normal;
+            Ui.Fixed(desc.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(22f, -48f), new Vector2(width - 40f, descH));
+        }
+
+        private static string MoveKindName(IntentKind kind)
+        {
+            switch (kind)
+            {
+                case IntentKind.Attack: return "攻 击";
+                case IntentKind.Defend: return "防 御";
+                case IntentKind.Buff: return "增 益";
+                case IntentKind.Debuff: return "减 益";
+                case IntentKind.AttackDebuff: return "攻 击 · 减 益";
+                case IntentKind.Heal: return "回 复";
+                default: return string.Empty;
+            }
+        }
+
+        private static Color MoveKindColor(IntentKind kind)
+        {
+            switch (kind)
+            {
+                case IntentKind.Attack:
+                case IntentKind.AttackDebuff:
+                    return Theme.Danger;
+                case IntentKind.Defend:
+                    return Theme.Shield;
+                case IntentKind.Buff:
+                case IntentKind.Heal:
+                    return Theme.Accent;
+                default:
+                    return Theme.Gold;
+            }
+        }
+
+        /// <summary>把一条敌人招式翻成图鉴可读的一行：数值与状态措辞都复用战斗里的状态描述。</summary>
+        private static string DescribeEnemyMove(EnemyMove move)
+        {
+            var parts = new List<string>();
+            if (move.Damage > 0)
+            {
+                parts.Add(move.Hits > 1 ? "伤害 " + move.Damage + " × " + move.Hits + " 段" : "伤害 " + move.Damage);
+            }
+
+            if (move.Shield > 0)
+            {
+                parts.Add("护盾 " + move.Shield);
+            }
+
+            if (move.Heal > 0)
+            {
+                parts.Add("回复 " + move.Heal + " 生命");
+            }
+
+            if (move.Status != StatusKind.None && move.StatusStacks > 0)
+            {
+                parts.Add(Statuses.Describe(move.Status, move.StatusStacks));
+            }
+
+            string text = string.Join(" · ", parts.ToArray());
+            if (move.Cooldown > 1)
+            {
+                text = text.Length == 0 ? "冷却 " + move.Cooldown + " 回合" : text + " · 冷却 " + move.Cooldown + " 回合";
+            }
+
+            if (move.OnlyBelowHpPct > 0)
+            {
+                string cond = "生命低于 " + move.OnlyBelowHpPct + "% 后可用";
+                text = text.Length == 0 ? cond : text + " · " + cond;
+            }
+
+            return text.Length > 0 ? text : "无特殊效果";
         }
 
         // ---------------------------------------------------------------- 机制说明
