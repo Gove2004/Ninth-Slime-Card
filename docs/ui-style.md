@@ -1,7 +1,10 @@
 # UI 风格规范（Hollow）
 
-> 本文件是界面实现的唯一风格依据。新增界面、改造旧界面、评审截图都按这里判断。
-> 令牌在 `Assets/Scripts/Game/Theme.cs`，构造器在 `Assets/Scripts/Game/Ui.cs` 与 `Assets/Scripts/Game/HollowUi.cs`。
+> 类型：活文档 ｜ 最后核对：2026-12-25
+> 范围：所有界面的视觉与交互形态规范、界面清单与禁止项。工程结构见 `architecture.md`，文档系统约定见 `README.md`。
+> 代码：`Assets/Scripts/Game/Theme.cs`、`Ui.cs`、`HollowUi.cs`、`Widgets/`
+
+本文件是界面实现的唯一风格依据。新增界面、改造旧界面、评审截图都按这里判断；令牌在 `Theme.cs`，构造器在 `Ui.cs` 与 `HollowUi.cs`。
 
 ## 1. 取向
 
