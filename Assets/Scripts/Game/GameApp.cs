@@ -402,6 +402,24 @@ namespace Slime.Game
             }
         }
 
+        /// <summary>只替换栈顶屏，保留下层屏幕；从新屏返回时仍能回到原入口。</summary>
+        public void ReplaceTop(Screen screen)
+        {
+            if (screen == null)
+            {
+                return;
+            }
+
+            if (stack.Count > 0)
+            {
+                var top = stack[stack.Count - 1];
+                stack.RemoveAt(stack.Count - 1);
+                top.Destroy();
+            }
+
+            Push(screen);
+        }
+
         public void Replace(Screen screen)
         {
             while (stack.Count > 0)

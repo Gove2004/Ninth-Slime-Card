@@ -30,7 +30,17 @@ namespace Slime.Game
             Ui.Fixed(railRule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(136f, -110f), new Vector2(4f, 116f));
 
-            var back = Ui.LinkButton("Back", Root, "返 回", Theme.Body, () => App.Pop());
+            var back = Ui.LinkButton("Back", Root, "返 回", Theme.Body, () =>
+            {
+                if (App.Depth > 1)
+                {
+                    App.Pop();
+                }
+                else
+                {
+                    App.Replace(new HomeScreen());
+                }
+            });
             Ui.Fixed(back.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f),
                 new Vector2(-72f, -48f), new Vector2(160f, 48f));
 

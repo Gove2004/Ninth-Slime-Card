@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Text;
 using Slime.Core;
 using TMPro;
 using UnityEngine;
@@ -25,16 +27,7 @@ namespace Slime.Game
 
         private RectTransform loadoutRoot;
         private RectTransform pickerRoot;
-        private RectTransform banGrid;
         private int pendingBan;
-
-        // 选择器网格：5 列 × 3 行十五格
-        private const int PickerCols = 5;
-        private const int PickerRows = 3;
-        private const float PickerCellW = 340f;
-        private const float PickerCellH = 250f;
-        private const float PickerGap = 16f;
-        private const float PickerCenterY = 0f;
 
         /// <param name="wantEndless">目标模式。</param>
         /// <param name="configure">继续局里点「重开一局」确认后进入新局配置态。</param>
@@ -456,7 +449,7 @@ namespace Slime.Game
             Ui.Fixed(restart.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
                 new Vector2(left, -104f), new Vector2(430f, 78f));
 
-            var home = Ui.LinkButton("Home", Root, "返 回", Theme.Body, () => App.Pop());
+            var home = Ui.LinkButton("Home", Root, "返 回", Theme.Body, Back);
             Ui.Fixed(home.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
                 new Vector2(left + 120f, -214f), new Vector2(180f, 52f));
         }
@@ -481,7 +474,7 @@ namespace Slime.Game
                 Ui.Fixed(start.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
                     new Vector2(left, 8f), new Vector2(460f, 100f));
 
-                var home = Ui.LinkButton("Home", Root, "返 回", Theme.Body, () => App.Pop());
+                var home = Ui.LinkButton("Home", Root, "返 回", Theme.Body, Back);
                 Ui.Fixed(home.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
                     new Vector2(left + 140f, -122f), new Vector2(180f, 52f));
                 return;
@@ -499,7 +492,7 @@ namespace Slime.Game
             Ui.Fixed(startNew.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
                 new Vector2(left, 30f), new Vector2(460f, 100f));
 
-            var homeNew = Ui.LinkButton("Home", Root, "返 回", Theme.Body, () => App.Pop());
+            var homeNew = Ui.LinkButton("Home", Root, "返 回", Theme.Body, Back);
             Ui.Fixed(homeNew.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
                 new Vector2(left + 140f, -92f), new Vector2(180f, 52f));
         }
@@ -514,7 +507,21 @@ namespace Slime.Game
         {
             // 重开会清掉当前局，属于不可撤回操作，必须二次确认
             App.ShowConfirm("重开一局会放弃当前进度\n（奖杯与图鉴记录保留）", "确认重开", "取消",
-                () => App.Replace(new RunConfirmScreen(wantEndless, true)));
+                () => App.ReplaceTop(new RunConfirmScreen(wantEndless, true)));
+        }
+
+        /// <summary>返回上一层；若本屏已是栈底（开发面板直接替换进来）则退回模式选择，不能让栈空掉。</summary>
+        private void Back()
+        {
+            App.Audio.PlaySfx("ui_back");
+            if (App.Depth > 1)
+            {
+                App.Pop();
+            }
+            else
+            {
+                App.Replace(new ModeSelectScreen());
+            }
         }
 
         private void StartFresh()
@@ -529,37 +536,66 @@ namespace Slime.Game
 
         // ---------------------------------------------------------------- 选择器
 
-        private static Vector2 PickerCellPos(int slot)
+        private enum PickerKind
         {
-            int col = slot % PickerCols;
-            int row = slot / PickerCols;
-            float totalW = PickerCols * PickerCellW + (PickerCols - 1) * PickerGap;
-            float totalH = PickerRows * PickerCellH + (PickerRows - 1) * PickerGap;
-            float x = -totalW * 0.5f + PickerCellW * 0.5f + col * (PickerCellW + PickerGap);
-            float y = PickerCenterY + totalH * 0.5f - PickerCellH * 0.5f - row * (PickerCellH + PickerGap);
-            return new Vector2(x, y);
+            None,
+            Starter,
+            Ban
         }
 
-        private RectTransform OpenPickerShell(string title)
+        private struct PickerRow
+        {
+            public int slot;
+            public Image mark;
+            public TextMeshProUGUI index;
+            public TextMeshProUGUI name;
+            public TextMeshProUGUI meta;
+            public TextMeshProUGUI check;
+            public Color nameColor;
+        }
+
+        // 全屏选择器只是单列文字行：通栏细线 + 大号淡色序号 + 选中行左缘朱红标记，不画卡片底板。
+        private const float PickerLeft = 80f;
+        private const float PickerRowW = 1660f;
+        private const float PickerRowH = 52f;
+        private const float PickerListTop = 152f;
+
+        private PickerKind pickerKind = PickerKind.None;
+        private int pendingStarter;
+        private readonly List<PickerRow> pickerRows = new List<PickerRow>();
+
+        private RectTransform OpenPickerShell(string title, string caption)
         {
             ClosePicker();
 
             pickerRoot = Ui.Node("Picker", Root);
             Ui.Stretch(pickerRoot, 0f, 0f, 0f, 0f);
 
+            // 全屏选择器用不透明底色：半透明会透出下面纸票上的字。
             var dim = Ui.Solid("Dim", pickerRoot, Theme.BgDeep, true);
             Ui.Stretch(dim.rectTransform, 0f, 0f, 0f, 0f);
 
             var mark = Ui.Solid("Mark", pickerRoot, Theme.Seal);
             mark.raycastTarget = false;
             Ui.Fixed(mark.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(80f, -58f), new Vector2(6f, 46f));
+                new Vector2(PickerLeft, -58f), new Vector2(6f, 46f));
 
             var label = Ui.Label("Title", pickerRoot, title, Theme.H2, Theme.Paper,
                 TextAlignmentOptions.Left);
             label.characterSpacing = 5f;
             Ui.Fixed(label.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(104f, -52f), new Vector2(600f, 56f));
+                new Vector2(PickerLeft + 24f, -52f), new Vector2(600f, 56f));
+
+            var sub = Ui.Label("Caption", pickerRoot, caption, Theme.Caption,
+                Theme.WithAlpha(Theme.Paper, 0.42f), TextAlignmentOptions.Right);
+            sub.characterSpacing = 3f;
+            Ui.Fixed(sub.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-(1920f - PickerLeft - PickerRowW), -64f), new Vector2(520f, 34f));
+
+            var rule = Ui.Solid("Rule", pickerRoot, Theme.WithAlpha(Theme.Paper, 0.16f));
+            rule.raycastTarget = false;
+            Ui.Fixed(rule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(PickerLeft, -124f), new Vector2(PickerRowW, 1.5f));
 
             pickerRoot.SetAsLastSibling();
             return pickerRoot;
@@ -567,11 +603,12 @@ namespace Slime.Game
 
         private void ClosePicker()
         {
+            pickerKind = PickerKind.None;
+            pickerRows.Clear();
             if (pickerRoot != null)
             {
                 Object.Destroy(pickerRoot.gameObject);
                 pickerRoot = null;
-                banGrid = null;
             }
         }
 
@@ -582,120 +619,29 @@ namespace Slime.Game
                 return;
             }
 
-            OpenPickerShell("起 手");
+            OpenPickerShell("起 手", DeckRules.StarterDecks.Length + " 套 流 派 起 手");
+            pendingStarter = starter;
+            pickerKind = PickerKind.Starter;
 
-            for (int i = 0; i < PickerCols * PickerRows; i++)
+            for (int i = 0; i < DeckRules.StarterDecks.Length; i++)
             {
-                var pos = PickerCellPos(i);
-                if (i < DeckRules.StarterDecks.Length)
-                {
-                    BuildStarterCell(pickerRoot, i, pos);
-                }
-                else
-                {
-                    var empty = Ui.Ticket("Empty" + i, pickerRoot, 12,
-                        Theme.WithAlpha(Theme.Panel, 0.22f), Theme.WithAlpha(Theme.Paper, 0.06f), 1);
-                    Ui.Fixed(empty.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                        pos, new Vector2(PickerCellW, PickerCellH));
-                }
+                AddPickerRow(i, (i + 1).ToString("00"), DeckRules.StarterName(i),
+                    StarterDeckSummary(i), Theme.Paper, PickerListTop + i * PickerRowH);
             }
 
-            var cancel = Ui.GhostButton("Cancel", pickerRoot, "取 消", Theme.H3, ClosePicker);
-            Ui.Fixed(cancel.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 26f), new Vector2(300f, 60f));
-        }
-
-        private void BuildStarterCell(Transform parent, int index, Vector2 pos)
-        {
-            int[] deck = DeckRules.StarterDecks[index];
-            var first = deck.Length > 0 ? App.Cards.Get(deck[0]) : null;
-            Color accent = first != null ? Theme.SeriesColor(first.Series) : Theme.TextDim;
-            bool selected = index == starter;
-
-            var cell = Ui.Ticket("Starter" + index, parent, 12,
-                Theme.WithAlpha(Theme.Panel, 0.94f),
-                selected ? Theme.Paper : Theme.WithAlpha(accent, 0.60f), selected ? 3 : 1, true);
-            Ui.Fixed(cell.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                pos, new Vector2(PickerCellW, PickerCellH));
-
-            var bar = Ui.Solid("Bar", cell.transform, accent);
-            bar.raycastTarget = false;
-            Ui.Fixed(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(0f, 0f), new Vector2(6f, PickerCellH - 24f));
-
-            var btn = cell.gameObject.AddComponent<Button>();
-            btn.targetGraphic = cell;
-            var colors = btn.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1.10f, 1.10f, 1.10f, 1f);
-            colors.pressedColor = new Color(0.88f, 0.88f, 0.88f, 1f);
-            colors.fadeDuration = 0.08f;
-            btn.colors = colors;
-            btn.onClick.AddListener(() =>
-            {
-                App.Audio.PlaySfx("ui_click");
-                starter = index;
-                ClosePicker();
-                BuildLoadoutRows();
-            });
-
-            var title = Ui.Label("Name", cell.transform, DeckRules.StarterName(index), Theme.H3,
-                Theme.Paper, TextAlignmentOptions.Left);
-            title.characterSpacing = 3f;
-            Ui.Fixed(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(26f, -14f), new Vector2(PickerCellW - 46f, 44f));
-
-            for (int k = 0; k < deck.Length; k++)
-            {
-                var def = App.Cards.Get(deck[k]);
-                string cardName = def != null ? def.Name : ("#" + deck[k]);
-                Color cardColor = def != null
-                    ? Theme.Lighten(Theme.SeriesColor(def.Series), 0.35f)
-                    : Theme.TextDim;
-                int col = k / 5;
-                int row = k % 5;
-                var item = Ui.Label("Card" + k, cell.transform, cardName, Theme.Caption, cardColor,
-                    TextAlignmentOptions.Left);
-                Ui.Fixed(item.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(26f + col * 148f, -64f - row * 34f), new Vector2(144f, 32f));
-            }
+            AddPickerActions();
+            RefreshPickerSelection();
         }
 
         private void OpenBanPicker()
         {
+            int count = Series.All.Length + 1;
+            OpenPickerShell("禁 选", Series.All.Length + " 系 可 禁 选 · 默 认 不 禁");
             pendingBan = ban;
-            OpenPickerShell("禁 选");
+            pickerKind = PickerKind.Ban;
 
-            banGrid = Ui.Node("BanGrid", pickerRoot);
-            Ui.Stretch(banGrid, 0f, 0f, 0f, 0f);
-            BuildBanCells();
-
-            var confirm = Ui.PrimaryButton("Confirm", pickerRoot, "确 定", Theme.H3, () =>
+            for (int i = 0; i < count; i++)
             {
-                App.Audio.PlaySfx("ui_click");
-                ban = pendingBan;
-                ClosePicker();
-                BuildLoadoutRows();
-            });
-            Ui.Fixed(confirm.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 26f), new Vector2(320f, 62f));
-        }
-
-        private void BuildBanCells()
-        {
-            if (banGrid == null)
-            {
-                return;
-            }
-
-            Ui.ClearChildren(banGrid);
-
-            for (int i = 0; i < PickerCols * PickerRows; i++)
-            {
-                int slot = i;
-                Vector2 pos = PickerCellPos(i);
-                bool selected = pendingBan == i;
-
                 Color accent;
                 string text;
                 if (i == 0)
@@ -710,50 +656,242 @@ namespace Slime.Game
                     text = Series.DisplayName(series);
                 }
 
-                Color fill = i == 0
-                    ? Theme.WithAlpha(Theme.Panel, 0.94f)
-                    : Theme.WithAlpha(Theme.Darken(accent, 0.80f), 0.96f);
-                Color border = selected ? Theme.Paper : Theme.WithAlpha(accent, 0.62f);
+                AddPickerRow(i, (i + 1).ToString("00"), text, null, Theme.Lighten(accent, 0.22f),
+                    PickerListTop + i * PickerRowH);
+            }
 
-                var cell = Ui.Ticket("Ban" + i, banGrid, 12, fill, border, selected ? 3 : 1, true);
-                Ui.Fixed(cell.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                    pos, new Vector2(PickerCellW, PickerCellH));
+            AddPickerActions();
+            RefreshPickerSelection();
+        }
 
-                var btn = cell.gameObject.AddComponent<Button>();
-                btn.targetGraphic = cell;
-                var colors = btn.colors;
-                colors.normalColor = Color.white;
-                colors.highlightedColor = new Color(1.10f, 1.10f, 1.10f, 1f);
-                colors.pressedColor = new Color(0.88f, 0.88f, 0.88f, 1f);
-                colors.fadeDuration = 0.08f;
-                btn.colors = colors;
-                btn.onClick.AddListener(() =>
+        private void AddPickerRow(int slot, string indexText, string nameText, string metaText,
+            Color nameColor, float top)
+        {
+            var row = Ui.Node("Row" + slot, pickerRoot);
+            Ui.Fixed(row, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(PickerLeft, -top), new Vector2(PickerRowW, PickerRowH));
+
+            var hit = Ui.Solid("Hit", row, new Color(1f, 1f, 1f, 0.001f), true);
+            Ui.Stretch(hit.rectTransform, 0f, 0f, 0f, 0f);
+            var btn = hit.gameObject.AddComponent<Button>();
+            btn.transition = Selectable.Transition.None;
+            btn.onClick.AddListener(() =>
+            {
+                App.Audio.PlaySfx("ui_click");
+                SelectPickerRow(slot);
+            });
+
+            var mark = Ui.Solid("Mark", row, Theme.Seal);
+            mark.raycastTarget = false;
+            Ui.Fixed(mark.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                Vector2.zero, new Vector2(5f, PickerRowH - 18f));
+
+            var idx = Ui.Label("Index", row, indexText, 40, Theme.Paper, TextAlignmentOptions.Left);
+            idx.fontStyle = FontStyles.Bold;
+            idx.characterSpacing = 1f;
+            Ui.Fixed(idx.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(26f, 2f), new Vector2(76f, 46f));
+
+            var name = Ui.Label("Name", row, nameText, Theme.H3, nameColor, TextAlignmentOptions.Left);
+            name.characterSpacing = 3f;
+            Ui.Fixed(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(118f, 0f), new Vector2(220f, 40f));
+
+            TextMeshProUGUI meta = null;
+            if (!string.IsNullOrEmpty(metaText))
+            {
+                meta = Ui.Label("Meta", row, metaText, Theme.Caption, Theme.Paper,
+                    TextAlignmentOptions.Left);
+                Ui.Fixed(meta.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                    new Vector2(330f, 0f), new Vector2(PickerRowW - 420f, 32f));
+            }
+
+            var check = Ui.Label("Check", row, "√", Theme.H3, Theme.Seal, TextAlignmentOptions.Right);
+            Ui.Fixed(check.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                new Vector2(-10f, 0f), new Vector2(56f, 40f));
+
+            var line = Ui.Solid("Rule", row, Theme.WithAlpha(Theme.Paper, 0.08f));
+            line.raycastTarget = false;
+            Ui.Fixed(line.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
+                Vector2.zero, new Vector2(PickerRowW, 1f));
+
+            pickerRows.Add(new PickerRow
+            {
+                slot = slot,
+                mark = mark,
+                index = idx,
+                name = name,
+                meta = meta,
+                check = check,
+                nameColor = nameColor,
+            });
+        }
+
+        private void AddPickerActions()
+        {
+            var confirm = Ui.PrimaryButton("Confirm", pickerRoot, "确 定", Theme.H4, ConfirmPicker);
+            Ui.Fixed(confirm.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f),
+                new Vector2(PickerLeft, 34f), new Vector2(240f, 62f));
+
+            var cancel = Ui.GhostButton("Cancel", pickerRoot, "取 消", Theme.Body, ClosePicker);
+            Ui.Fixed(cancel.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f),
+                new Vector2(PickerLeft + 252f, 34f), new Vector2(200f, 62f));
+        }
+
+        private void SelectPickerRow(int slot)
+        {
+            if (pickerKind == PickerKind.Starter)
+            {
+                pendingStarter = slot;
+            }
+            else if (pickerKind == PickerKind.Ban)
+            {
+                pendingBan = slot;
+            }
+            else
+            {
+                return;
+            }
+
+            RefreshPickerSelection();
+        }
+
+        private void RefreshPickerSelection()
+        {
+            int selected = pickerKind == PickerKind.Starter ? pendingStarter : pendingBan;
+            for (int i = 0; i < pickerRows.Count; i++)
+            {
+                var row = pickerRows[i];
+                bool on = row.slot == selected;
+                if (row.mark != null)
                 {
-                    App.Audio.PlaySfx("ui_click");
-                    pendingBan = pendingBan == slot ? 0 : slot;
-                    BuildBanCells();
-                });
+                    row.mark.color = Theme.WithAlpha(Theme.Seal, on ? 1f : 0f);
+                }
 
+                if (row.index != null)
+                {
+                    row.index.color = Theme.WithAlpha(Theme.Paper, on ? 0.62f : 0.24f);
+                }
+
+                if (row.name != null)
+                {
+                    row.name.color = on ? row.nameColor : Theme.WithAlpha(row.nameColor, 0.60f);
+                }
+
+                if (row.meta != null)
+                {
+                    row.meta.color = Theme.WithAlpha(Theme.Paper, on ? 0.78f : 0.46f);
+                }
+
+                if (row.check != null)
+                {
+                    row.check.color = Theme.WithAlpha(Theme.Seal, on ? 1f : 0f);
+                }
+            }
+        }
+
+        private void ConfirmPicker()
+        {
+            if (pickerKind == PickerKind.None)
+            {
+                return;
+            }
+
+            App.Audio.PlaySfx("ui_click");
+            if (pickerKind == PickerKind.Starter)
+            {
+                starter = pendingStarter;
+            }
+            else
+            {
+                ban = pendingBan;
+            }
+
+            ClosePicker();
+            BuildLoadoutRows();
+        }
+
+        /// <summary>起手牌组按首次出现顺序聚合成「斩击 ×5 · 格挡 ×4 · 火球」一行字。</summary>
+        private string StarterDeckSummary(int index)
+        {
+            int[] deck = DeckRules.StarterDecks[index];
+            var order = new List<int>();
+            var counts = new Dictionary<int, int>();
+            for (int i = 0; i < deck.Length; i++)
+            {
+                int id = deck[i];
+                int n;
+                if (counts.TryGetValue(id, out n))
+                {
+                    counts[id] = n + 1;
+                }
+                else
+                {
+                    counts[id] = 1;
+                    order.Add(id);
+                }
+            }
+
+            var sb = new StringBuilder();
+            for (int i = 0; i < order.Count; i++)
+            {
+                int id = order[i];
+                var def = App.Cards != null ? App.Cards.Get(id) : null;
                 if (i > 0)
                 {
-                    var bar = Ui.Solid("Bar", cell.transform, accent);
-                    bar.raycastTarget = false;
-                    Ui.Fixed(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                        new Vector2(0f, 0f), new Vector2(6f, PickerCellH - 24f));
+                    sb.Append("  ·  ");
                 }
 
-                var label = Ui.Label("Name", cell.transform, text, Theme.H2,
-                    i == 0 ? Theme.Paper : Theme.Lighten(accent, 0.38f), TextAlignmentOptions.Center);
-                label.characterSpacing = 4f;
-                Ui.Stretch(label.rectTransform, i > 0 ? 22f : 8f, 8f, 12f, 8f);
-
-                if (selected)
+                sb.Append(def != null ? def.Name : "#" + id);
+                if (counts[id] > 1)
                 {
-                    var mark = Ui.Label("Check", cell.transform, "√", Theme.H3, Theme.Paper,
-                        TextAlignmentOptions.TopRight);
-                    Ui.Fixed(mark.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                        new Vector2(-18f, -14f), new Vector2(40f, 40f));
+                    sb.Append(" ×").Append(counts[id]);
                 }
+            }
+
+            return sb.ToString();
+        }
+
+        public override void Tick(float deltaTime)
+        {
+            if (pickerRoot == null)
+            {
+                return;
+            }
+
+            if (HollowInput.BackPressed)
+            {
+                App.Audio.PlaySfx("ui_back");
+                ClosePicker();
+                return;
+            }
+
+            int count = pickerRows.Count;
+            if (count == 0)
+            {
+                return;
+            }
+
+            if (HollowInput.ConfirmPressed)
+            {
+                ConfirmPicker();
+                return;
+            }
+
+            int current = pickerKind == PickerKind.Starter ? pendingStarter : pendingBan;
+            int next = current;
+            if (HollowInput.UpPressed)
+            {
+                next = (current - 1 + count) % count;
+            }
+            else if (HollowInput.DownPressed)
+            {
+                next = (current + 1) % count;
+            }
+
+            if (next != current)
+            {
+                SelectPickerRow(next);
             }
         }
 
