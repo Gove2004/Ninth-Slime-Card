@@ -106,6 +106,8 @@ namespace Slime.Game
         private TextMeshProUGUI energyText;
         private Image energyLineFill;
         private TextMeshProUGUI playerBuffsText;
+        private RectTransform summonRoot;
+        private Image summonIcon;
         private TextMeshProUGUI summonText;
         private CanvasGroup summonFade;
         private SummonUnit shownSummon;
@@ -497,17 +499,28 @@ namespace Slime.Game
                 playerBuffsText.gameObject.SetActive(false);
             }
 
-            summonText = Ui.Label("SummonText", Root, string.Empty, 16,
+            // 召唤行：立绘小像 + 文本，整行共用一个淡入淡出组。
+            summonRoot = Ui.Node("Summon", Root);
+            Ui.Fixed(summonRoot, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(64f, -180f), new Vector2(420f, 60f));
+
+            summonIcon = Ui.Panel("Icon", summonRoot, null, Color.white);
+            summonIcon.raycastTarget = false;
+            summonIcon.preserveAspect = true;
+            Ui.Fixed(summonIcon.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(0f, 0f), new Vector2(60f, 60f));
+
+            summonText = Ui.Label("Text", summonRoot, string.Empty, 16,
                 Theme.WithAlpha(Theme.Paper, 0.85f), TextAlignmentOptions.Left);
-            Ui.Fixed(summonText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(64f, -184f), new Vector2(420f, 20f));
-            summonFade = HollowUi.Group(summonText.rectTransform, 0f);
-            summonText.gameObject.SetActive(false);
+            Ui.Fixed(summonText.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(70f, 0f), new Vector2(350f, 24f));
+            summonFade = HollowUi.Group(summonRoot, 0f);
+            summonRoot.gameObject.SetActive(false);
         }
 
         private void RefreshSummon()
         {
-            if (summonText == null)
+            if (summonRoot == null)
             {
                 return;
             }
@@ -527,7 +540,7 @@ namespace Slime.Game
             }
 
             shownSummon = cur;
-            summonText.gameObject.SetActive(true);
+            summonRoot.gameObject.SetActive(true);
             summonAlpha = 0f;
             summonFade.alpha = 0f;
             ApplySummonValues(cur);
@@ -535,20 +548,36 @@ namespace Slime.Game
 
         private void ApplySummonValues(SummonUnit cur)
         {
-            if (cur == null || cur.Def == null || summonText == null)
+            if (cur == null || cur.Def == null || summonRoot == null)
             {
                 return;
             }
 
             int atk = Mathf.Max(0, cur.Def.Attack + session.SummonAttackBonus);
-            summonText.text = "召唤 " + cur.Def.Name + "  " + cur.Def.Glyph + "  攻 " + atk +
+            summonText.text = cur.Def.Name + "  " + cur.Def.Glyph + "  攻 " + atk +
                               " · 生命 " + cur.Hp + "/" + cur.HpMax;
+
+            Sprite art = ArtLib.Summon(cur.Def.Sprite);
+            summonIcon.sprite = art != null
+                ? art
+                : SpriteForge.Summon(128, cur.Def.Id, SummonAccent(cur.Def.Id));
+        }
+
+        private static Color SummonAccent(string id)
+        {
+            switch (id)
+            {
+                case "mud": return Theme.Gold;
+                case "flame": return Theme.SeriesFire;
+                case "shade": return Theme.SeriesDark;
+                default: return Theme.Accent;
+            }
         }
 
         /// <summary>召唤文本淡入淡出：每帧推进 alpha，离场用 Theme.Fast（0.12 秒）。</summary>
         private void TickSummon(float dt)
         {
-            if (summonText == null)
+            if (summonRoot == null)
             {
                 return;
             }
@@ -561,9 +590,9 @@ namespace Slime.Game
                 summonFade.alpha = summonAlpha;
             }
 
-            if (!exists && summonAlpha <= 0.001f && summonText.gameObject.activeSelf)
+            if (!exists && summonAlpha <= 0.001f && summonRoot.gameObject.activeSelf)
             {
-                summonText.gameObject.SetActive(false);
+                summonRoot.gameObject.SetActive(false);
             }
         }
 

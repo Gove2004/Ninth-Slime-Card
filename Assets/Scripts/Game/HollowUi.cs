@@ -38,6 +38,7 @@ namespace Slime.Game
             public float marginRef;    // 左右锚点的水平边距（1080 基准像素）
             public bool centerX;
             public bool rightSide;
+            public float offsetX;      // centerX 时相对中轴的横向偏移（1080 基准像素）
             public TMP_Text text;
             public int baseFontSize;
         }
@@ -107,7 +108,7 @@ namespace Slime.Game
                 bool top = b.anchor == HollowAnchor.TopCenter || b.anchor == HollowAnchor.TopLeft ||
                            b.anchor == HollowAnchor.TopRight;
                 float y = top ? -(b.topPct * H) : b.bottomRef * s;
-                float x = b.centerX ? 0f : (b.rightSide ? -b.marginRef * s : b.marginRef * s);
+                float x = b.centerX ? b.offsetX * s : (b.rightSide ? -b.marginRef * s : b.marginRef * s);
 
                 b.node.sizeDelta = new Vector2(width, height);
                 b.node.anchoredPosition = new Vector2(x, y);
@@ -437,7 +438,7 @@ namespace Slime.Game
 
         public static ScreenLayoutBinder.Binding Top(RectTransform node, float topPx, float heightPx,
             float widthRef = 0f, bool centerX = true, float marginPx = 0f, bool rightSide = false,
-            TMP_Text text = null, int baseFont = 0)
+            TMP_Text text = null, int baseFont = 0, float offsetX = 0f)
         {
             return new ScreenLayoutBinder.Binding
             {
@@ -449,6 +450,7 @@ namespace Slime.Game
                 marginRef = marginPx,
                 centerX = centerX,
                 rightSide = rightSide,
+                offsetX = offsetX,
                 text = text,
                 baseFontSize = baseFont,
             };

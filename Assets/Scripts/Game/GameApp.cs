@@ -34,6 +34,8 @@ namespace Slime.Game
         private Canvas canvas;
         private Image fadeImage;
         private Image bgArtImage;
+        private Image bgShadeTop;
+        private Image bgGlow;
         private Image toastBox;
         private TextMeshProUGUI toastLabel;
 
@@ -192,10 +194,10 @@ namespace Slime.Game
 
                 // 顶部压暗必须是一条竖直渐变，不能再用径向 Glow：径向光只会把正中间压暗，
                 // 两边照样亮着。月亮本身已从 bg_main 原图补掉（backup/2026-11-21/）。
-                var shadeTop = Ui.Panel("BgShadeTop", BackgroundLayer,
+                bgShadeTop = Ui.Panel("BgShadeTop", BackgroundLayer,
                     SpriteForge.Scrim(32, 256, Theme.BgDeep, 0.92f, 0f), Color.white);
-                shadeTop.raycastTarget = false;
-                Ui.Fixed(shadeTop.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                bgShadeTop.raycastTarget = false;
+                Ui.Fixed(bgShadeTop.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                     Vector2.zero, new Vector2(2200f, 360f));
 
                 var shadeBottom = Ui.Panel("BgShadeBottom", BackgroundLayer, SpriteForge.Glow(64, Theme.BgDeep), Theme.WithAlpha(Color.white, 0.75f));
@@ -206,9 +208,9 @@ namespace Slime.Game
             // 氛围补光：一团斜向柔光，让剪影夜景不至于死板。
             // 尺寸必须是横向拉长的椭圆——正圆放在 16:9 屏幕上只会露出一个边缘清晰的圆盘，
             // 看起来像贴了张圆形贴纸，而不是打在背景上的光。
-            var glowA = Ui.Panel("GlowA", BackgroundLayer,
+            bgGlow = Ui.Panel("GlowA", BackgroundLayer,
                 SpriteForge.Glow(256, Theme.Accent), Theme.WithAlpha(Color.white, 0.10f));
-            Ui.Fixed(glowA.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+            Ui.Fixed(bgGlow.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(240f, -40f), new Vector2(2200f, 1500f));
 
             var vignette = Ui.Panel("Vignette", BackgroundLayer, SpriteForge.Vignette(512, Theme.BgDeep), Color.white);
@@ -247,18 +249,36 @@ namespace Slime.Game
                 Vector2.zero, new Vector2(Mathf.Max(w, 1920f), 1080f));
         }
 
-        /// <summary>切换场景背景图。key 为 null 回默认主城背景；key 对应 Art/Bg 下图名，缺图自动回退。</summary>
-        public void SetBackground(string key)
+        /// <summary>
+        /// 切换场景背景：key 为 null 回默认主城背景，key 对应 Art/Bg 下图名，缺图自动回退。
+        /// 叠加色与顶部压暗强度跟屏走（Screen.BgTint / BgShadeScale），默认值让夜景退到文字后面。
+        /// </summary>
+        public void SetBackground(Screen screen)
         {
             if (bgArtImage == null)
             {
                 return;
             }
 
+            string key = screen == null ? null : screen.BgKey;
             Sprite s = key == null ? ArtLib.BgMain : ArtLib.Bg(key);
             if (s == null)
             {
                 s = ArtLib.BgMain;
+            }
+
+            Color tint = screen == null ? new Color(0.86f, 0.9f, 0.92f, 1f) : screen.BgTint;
+            bgArtImage.color = tint;
+            if (bgShadeTop != null)
+            {
+                Color c = bgShadeTop.color;
+                c.a = screen == null ? 1f : screen.BgShadeScale;
+                bgShadeTop.color = c;
+            }
+
+            if (bgGlow != null)
+            {
+                bgGlow.color = screen == null ? Theme.WithAlpha(Theme.Accent, 0.10f) : screen.BgGlow;
             }
 
             if (s == null || bgArtImage.sprite == s)
@@ -335,7 +355,7 @@ namespace Slime.Game
             stack.Add(screen);
             screen.Attach(ScreenLayer);
             screen.SetVisible(true);
-            SetBackground(screen.BgKey);
+            SetBackground(screen);
         }
 
         public void Pop()
@@ -352,7 +372,7 @@ namespace Slime.Game
             if (Current != null)
             {
                 Current.SetVisible(true);
-                SetBackground(Current.BgKey);
+                SetBackground(Current);
             }
         }
 
@@ -380,7 +400,7 @@ namespace Slime.Game
             if (Current != null)
             {
                 Current.SetVisible(true);
-                SetBackground(Current.BgKey);
+                SetBackground(Current);
             }
         }
 

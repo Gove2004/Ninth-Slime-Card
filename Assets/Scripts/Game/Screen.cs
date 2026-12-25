@@ -19,6 +19,15 @@ namespace Slime.Game
         /// </summary>
         public virtual string BgKey { get { return null; } }
 
+        /// <summary>背景图叠加色。默认偏冷，让夜景退到文字后面；需要原色的背景可在屏里覆盖。</summary>
+        public virtual Color BgTint { get { return new Color(0.86f, 0.9f, 0.92f, 1f); } }
+
+        /// <summary>背景顶部压暗层的强度（0–1）。顶部画面需要露出时调小，默认 1。</summary>
+        public virtual float BgShadeScale { get { return 1f; } }
+
+        /// <summary>背景氛围补光色。默认青绿微光；暖色背景改用同色系，免得冷暖打架。</summary>
+        public virtual Color BgGlow { get { return Theme.WithAlpha(Theme.Accent, 0.10f); } }
+
         protected GameApp App { get { return GameApp.I; } }
 
         public void Attach(RectTransform parent)

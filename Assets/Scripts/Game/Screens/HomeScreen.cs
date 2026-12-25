@@ -13,6 +13,24 @@ namespace Slime.Game
         private HollowMenu menu;
         private bool transitioning;
 
+        /// <summary>新春窗口或手动常开时换成春节夜景；缺图时 GameApp 自动回退默认主城背景。</summary>
+        public override string BgKey { get { return Festival.IsActive ? "bg_main_spring" : null; } }
+
+        // 春节夜景的灯笼串与烟花都在画面上半部，冷色叠加和顶部压暗会把它们吃掉，
+        // 所以节日期间改成暖色、只做轻度压暗：让背景自己撑起年味，同时把亮度压到
+        // 白字标题与菜单仍能一眼读清的程度。
+        public override Color BgTint
+        {
+            get { return Festival.IsActive ? new Color(0.80f, 0.77f, 0.78f, 1f) : base.BgTint; }
+        }
+
+        public override float BgShadeScale { get { return Festival.IsActive ? 0.32f : 1f; } }
+
+        public override Color BgGlow
+        {
+            get { return Festival.IsActive ? Theme.WithAlpha(Theme.Seal, 0.07f) : base.BgGlow; }
+        }
+
         protected override void Build()
         {
             App.Audio.PlayMusic("title1");
@@ -54,7 +72,71 @@ namespace Slime.Game
                 new Vector2(-64f, 18f), new Vector2(240f, 20f));
             bindings.Add(HollowUi.Bottom(version.rectTransform, 18f, 20f, 240f, false, 64f, version, 16));
 
+            if (Festival.IsActive)
+            {
+                BuildFestival(bindings);
+            }
+
             HollowUi.Bind(Root, bindings);
+        }
+
+        // ---------------------------------------------------------------- 新春装饰
+
+        /// <summary>
+        /// 新春装饰只占屏幕边缘与标题右上的空地，不进中轴信息区、不加底板。
+        /// 素材走 Art/Decor，缺图时整件跳过，不退回程序化绘制。
+        /// </summary>
+        private void BuildFestival(List<ScreenLayoutBinder.Binding> bindings)
+        {
+            var lanternArt = ArtLib.Decor("lantern");
+            if (lanternArt != null)
+            {
+                AddDecor("LanternL", lanternArt, 0f, 150f, 150f, false, 84f, false, 0.10f, 0f, true, bindings);
+                AddDecor("LanternR", lanternArt, 0f, 150f, 150f, false, 84f, true, 0.16f, 0f, true, bindings);
+            }
+
+            var coupletArt = ArtLib.Decor("couplet");
+            if (coupletArt != null)
+            {
+                AddCouplet("CoupletL", coupletArt, "辞\n旧\n迎\n新", false, 0.05f, bindings);
+                AddCouplet("CoupletR", coupletArt, "万\n事\n胜\n意", true, 0.12f, bindings);
+            }
+
+            var fuArt = ArtLib.Decor("fu");
+            if (fuArt != null)
+            {
+                AddDecor("Fu", fuArt, 318f, 96f, 96f, true, 0f, false, 0.24f, 356f, true, bindings);
+            }
+        }
+
+        private void AddDecor(string name, Sprite art, float topPx, float heightPx, float widthRef,
+            bool centerX, float marginPx, bool rightSide, float delay, float offsetX, bool keepAspect,
+            List<ScreenLayoutBinder.Binding> bindings)
+        {
+            var img = Ui.Panel(name, Root, art, Color.white);
+            img.raycastTarget = false;
+            img.preserveAspect = keepAspect;
+            var cg = HollowUi.Group(img.rectTransform, 0f);
+            HollowUi.FadeGroup(cg, 0f, 1f, 0.35f, delay);
+            bindings.Add(HollowUi.Top(img.rectTransform, topPx, heightPx, widthRef,
+                centerX, marginPx, rightSide, null, 0, offsetX));
+        }
+
+        private void AddCouplet(string name, Sprite art, string text, bool rightSide, float delay,
+            List<ScreenLayoutBinder.Binding> bindings)
+        {
+            var img = Ui.Panel(name, Root, art, Color.white);
+            img.raycastTarget = false;
+            var label = Ui.Label("Text", img.transform, text, 26, Theme.Gold, TextAlignmentOptions.Center);
+            var lrt = label.rectTransform;
+            lrt.anchorMin = Vector2.zero;
+            lrt.anchorMax = Vector2.one;
+            lrt.offsetMin = new Vector2(22f, 30f);
+            lrt.offsetMax = new Vector2(-22f, -34f);
+            label.lineSpacing = 4f;
+            var cg = HollowUi.Group(img.rectTransform, 0f);
+            HollowUi.FadeGroup(cg, 0f, 1f, 0.35f, delay);
+            bindings.Add(HollowUi.Top(img.rectTransform, 280f, 460f, 124f, false, 84f, rightSide));
         }
 
         public override void Tick(float deltaTime)
