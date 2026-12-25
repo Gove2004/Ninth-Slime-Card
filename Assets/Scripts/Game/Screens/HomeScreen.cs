@@ -31,6 +31,18 @@ namespace Slime.Game
             get { return Festival.IsActive ? Theme.WithAlpha(Theme.Seal, 0.07f) : base.BgGlow; }
         }
 
+        public override void SetVisible(bool visible)
+        {
+            base.SetVisible(visible);
+            if (visible)
+            {
+                // 子屏（设置/牌库/模式选择）Pop 回来时这里必须解锁：
+                // 离开主界面时经过的 Transition 会把 transitioning 置真，不重置的话
+                // Tick 不跑、所有菜单项的 Transition 也都会提前返回，整个主界面点不动。
+                transitioning = false;
+            }
+        }
+
         protected override void Build()
         {
             App.Audio.PlayMusic("title1");
