@@ -1,18 +1,22 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace Slime.Game
 {
     /// <summary>
-    /// 模式选择。外观是一张两幕戏单：左侧竖排栏目标题，右侧两条通栏剧目——
-    /// 大序号、大字剧名、一句体量信息，最右一枚箭头。不画两块居中的"选项卡"。
+    /// 模式选择。左侧竖排栏目标题，右侧两条纯文字剧目行：大序号、大字剧名、一句体量信息，最右一枚箭头。
+    /// 行不画底板与边框，只靠通栏细线分隔、左缘色条定身份；整屏压暗让文字直接压在场景上。
     /// </summary>
     public sealed class ModeSelectScreen : Screen
     {
         protected override void Build()
         {
-            // 左缘压暗，给竖排栏目标题让出暗部；右侧两条通栏直接压在场景上
+            // 全屏压暗：城堡背景只留作底纹，右侧文字不靠底框也能读清
+            var veil = Ui.Solid("Veil", Root, Theme.WithAlpha(Theme.BgDeep, 0.62f));
+            veil.raycastTarget = false;
+            Ui.Stretch(veil.rectTransform, 0f, 0f, 0f, 0f);
+
+            // 左缘再压一层渐变，给竖排栏目标题让出暗部
             var scrim = Ui.Panel("ScrimLeft", Root, SpriteForge.ScrimH(64, 64, new Color(0f, 0f, 0f, 1f), 0.80f, 0f), Color.white);
             scrim.raycastTarget = false;
             Ui.Fixed(scrim.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
@@ -44,68 +48,71 @@ namespace Slime.Game
             Ui.Fixed(back.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f),
                 new Vector2(-72f, -48f), new Vector2(160f, 48f));
 
-            // 两幕：通栏、左对齐、右侧箭头
-            Act("Adventure", "01", "冒 险", "四 章 · 四 十 八 层", Theme.Accent, 176f, () => Choose(false));
-            Act("Endless", "02", "无 限 年", "没 有 终 点 · 每 十 层 一 位 首 领", Theme.Gold, 524f, () => Choose(true));
+            // 两幕：整行可点，无底板；序号 01 / 02 与箭头用各自的身份色
+            Act("Adventure", "01", "冒 险", "四 章 · 四 十 八 层", Theme.Accent, 168f, 0.02f, () => Choose(false));
+            Act("Endless", "02", "无 限 年", "没 有 终 点 · 每 十 层 一 位 首 领", Theme.Gold, 512f, 0.10f, () => Choose(true));
         }
 
-        private void Act(string name, string index, string title, string meta, Color accent, float top, System.Action onClick)
+        private void Act(string name, string index, string title, string meta, Color accent, float top, float delay,
+            System.Action onClick)
         {
-            var band = Ui.Ticket(name, Root, 16,
-                Theme.WithAlpha(Theme.Darken(accent, 0.92f), 0.96f), Theme.WithAlpha(accent, 0.42f), 1, true);
-            Ui.Fixed(band.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(360f, -top), new Vector2(1460f, 316f));
+            const float left = 360f;
+            const float width = 1460f;
+            const float height = 316f;
 
-            var btn = band.gameObject.AddComponent<Button>();
-            btn.targetGraphic = band;
-            var colors = btn.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1.16f, 1.16f, 1.16f, 1f);
-            colors.pressedColor = new Color(0.9f, 0.9f, 0.9f, 1f);
-            colors.fadeDuration = 0.08f;
-            btn.colors = colors;
-            btn.onClick.AddListener(() =>
-            {
-                if (GameApp.I != null)
-                {
-                    GameApp.I.Audio.PlaySfx("ui_click");
-                }
+            var row = Ui.Node(name, Root);
+            Ui.Fixed(row, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(left, -top), new Vector2(width, height));
 
-                Tween.Punch(band.rectTransform, 0.03f, 0.2f);
-                onClick();
-            });
-
-            // 左缘一道实色竖条：这一行的身份色，不再靠边框和底纹
-            var stripe = Ui.Solid("Stripe", band.transform, accent);
+            // 左缘一道实色竖条：这一行的身份色
+            var stripe = Ui.Solid("Stripe", row, accent);
             stripe.raycastTarget = false;
             Ui.Fixed(stripe.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(0f, 0f), new Vector2(7f, 316f));
+                Vector2.zero, new Vector2(6f, height - 96f));
 
-            var idx = Ui.Label("Index", band.transform, index, 108, Theme.WithAlpha(accent, 0.95f),
-                TextAlignmentOptions.Left);
+            var idx = Ui.Label("Index", row, index, 112, Theme.WithAlpha(accent, 0.95f), TextAlignmentOptions.Left);
+            idx.fontStyle = FontStyles.Bold;
             idx.characterSpacing = 2f;
             Ui.Fixed(idx.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(54f, 0f), new Vector2(180f, 150f));
+                new Vector2(44f, 0f), new Vector2(200f, 150f));
 
-            var label = Ui.Label("Title", band.transform, title, 98, Theme.Paper, TextAlignmentOptions.Left);
+            var label = Ui.Label("Title", row, title, 100, Theme.Paper, TextAlignmentOptions.Left);
             label.characterSpacing = 6f;
             Ui.Fixed(label.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                 new Vector2(250f, 26f), new Vector2(760f, 128f));
 
-            var sub = Ui.Label("Meta", band.transform, meta, Theme.Body, Theme.WithAlpha(Theme.Paper, 0.62f),
+            var sub = Ui.Label("Meta", row, meta, Theme.Body, Theme.WithAlpha(Theme.Paper, 0.58f),
                 TextAlignmentOptions.Left);
             sub.characterSpacing = 3f;
             Ui.Fixed(sub.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(254f, -78f), new Vector2(1000f, 36f));
+                new Vector2(254f, -74f), new Vector2(1000f, 36f));
 
-            var arrow = Ui.Label("Arrow", band.transform, "→", 70, Theme.WithAlpha(accent, 0.9f),
+            var arrow = Ui.Label("Arrow", row, "→", 70, Theme.WithAlpha(accent, 0.9f),
                 TextAlignmentOptions.Right);
             Ui.Fixed(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(-56f, 0f), new Vector2(90f, 80f));
+                new Vector2(-40f, 0f), new Vector2(90f, 80f));
 
-            band.rectTransform.localScale = Vector3.one * 0.97f;
-            Tween.Scale(band.rectTransform, 0.97f, 1f, 0.34f, Easing.OutBack, null, top > 300f ? 0.1f : 0.02f);
-            Tween.FadeIn(band, 0.3f, top > 300f ? 0.1f : 0.02f);
+            // 通栏细线：两幕之间与底部各一条，替代原来的票券边框
+            var rule = Ui.Solid("Rule", row, Theme.WithAlpha(Theme.Paper, 0.12f));
+            rule.raycastTarget = false;
+            Ui.Fixed(rule.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
+                Vector2.zero, new Vector2(width, 1.5f));
+
+            HollowUi.RowHit(row, () =>
+            {
+                Tween.Punch(row, 0.03f, 0.2f);
+                onClick();
+            }, onHover: on =>
+            {
+                arrow.rectTransform.anchoredPosition = new Vector2(on ? -22f : -40f, 0f);
+                arrow.color = Theme.WithAlpha(accent, on ? 1f : 0.9f);
+                sub.color = Theme.WithAlpha(Theme.Paper, on ? 0.82f : 0.58f);
+            });
+
+            var group = HollowUi.Group(row, 0f);
+            HollowUi.FadeGroup(group, 0f, 1f, 0.30f, delay);
+            row.localScale = Vector3.one * 0.97f;
+            Tween.Scale(row, 0.97f, 1f, 0.34f, Easing.OutBack, null, delay);
         }
 
         private void Choose(bool endless)

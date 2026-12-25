@@ -317,48 +317,47 @@ namespace Slime.Game
             Color inkSoft = Theme.WithAlpha(Theme.Ink, 0.62f);
             bool canEdit = editable;
 
-            // ---- 难度：三档分段 + 下方一行读数 ----
+            // ---- 难度：三档文字选项（选中项墨字加粗 + 朱红短杠），下方一行读数 ----
             RowLabel(loadoutRoot, "难 度", -6f, inkSoft);
 
             string[] segNames = { "简 单", "普 通", "困 难" };
-            const float segW = 150f;
-            const float segH = 46f;
-            const float segGap = 6f;
+            const float segW = 132f;
             for (int i = 0; i < 3; i++)
             {
                 int index = i;
                 bool selected = difficulty == i;
-                float fillAlpha = selected ? (canEdit ? 1f : 0.72f) : (canEdit ? 0.06f : 0.04f);
-                Color fill = Theme.WithAlpha(ink, fillAlpha);
-                Color border = selected ? Theme.WithAlpha(ink, fillAlpha) : Theme.WithAlpha(ink, canEdit ? 0.32f : 0.18f);
-                Color textColor = selected ? Theme.Paper : Theme.WithAlpha(ink, canEdit ? 0.78f : 0.42f);
+                var seg = Ui.Node("Diff" + i, loadoutRoot);
+                Ui.Fixed(seg, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                    new Vector2(150f + i * segW, 0f), new Vector2(segW, 46f));
 
-                var seg = Ui.Ticket("Diff" + i, loadoutRoot, 8, fill, border, 1, canEdit);
-                Ui.Fixed(seg.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(150f + i * (segW + segGap), 0f), new Vector2(segW, segH));
+                var segLabel = Ui.Label("T", seg, segNames[i], Theme.H4,
+                    Theme.WithAlpha(ink, selected ? (canEdit ? 0.96f : 0.72f) : (canEdit ? 0.42f : 0.28f)),
+                    TextAlignmentOptions.Left);
+                segLabel.characterSpacing = 2f;
+                if (selected)
+                {
+                    segLabel.fontStyle = FontStyles.Bold;
+                }
+
+                Ui.Fixed(segLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                    new Vector2(0f, 0f), new Vector2(segW, 40f));
+
+                if (selected)
+                {
+                    var underline = Ui.Solid("Mark", seg, Theme.WithAlpha(Theme.Seal, canEdit ? 0.95f : 0.6f));
+                    underline.raycastTarget = false;
+                    Ui.Fixed(underline.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
+                        new Vector2(2f, 0f), new Vector2(58f, 3f));
+                }
 
                 if (canEdit)
                 {
-                    var btn = seg.gameObject.AddComponent<Button>();
-                    btn.targetGraphic = seg;
-                    var colors = btn.colors;
-                    colors.normalColor = Color.white;
-                    colors.highlightedColor = new Color(1.06f, 1.06f, 1.06f, 1f);
-                    colors.pressedColor = new Color(0.9f, 0.9f, 0.9f, 1f);
-                    colors.fadeDuration = 0.08f;
-                    btn.colors = colors;
-                    btn.onClick.AddListener(() =>
+                    HollowUi.RowHit(seg, () =>
                     {
-                        App.Audio.PlaySfx("ui_click");
                         difficulty = index;
                         BuildLoadoutRows();
                     });
                 }
-
-                var segLabel = Ui.Label("T", seg.transform, segNames[i], Theme.H4, textColor,
-                    TextAlignmentOptions.Center);
-                segLabel.characterSpacing = 2f;
-                Ui.Stretch(segLabel.rectTransform, 4f, 2f, 4f, 2f);
             }
 
             string readout = DifficultyReadout(difficulty);
@@ -394,39 +393,42 @@ namespace Slime.Game
             System.Action onClick)
         {
             Color ink = Theme.Ink;
-            var row = Ui.Ticket(name, loadoutRoot, 8,
-                Theme.WithAlpha(ink, canEdit ? 0.06f : 0.04f),
-                Theme.WithAlpha(ink, canEdit ? 0.34f : 0.16f), 1, canEdit);
-            Ui.Fixed(row.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+            var row = Ui.Node(name, loadoutRoot);
+            Ui.Fixed(row, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(150f, y), new Vector2(472f, 46f));
 
-            if (canEdit)
-            {
-                var btn = row.gameObject.AddComponent<Button>();
-                btn.targetGraphic = row;
-                var colors = btn.colors;
-                colors.normalColor = Color.white;
-                colors.highlightedColor = new Color(1.06f, 1.06f, 1.06f, 1f);
-                colors.pressedColor = new Color(0.9f, 0.9f, 0.9f, 1f);
-                colors.fadeDuration = 0.08f;
-                btn.colors = colors;
-                btn.onClick.AddListener(() =>
-                {
-                    App.Audio.PlaySfx("ui_click");
-                    onClick?.Invoke();
-                });
-            }
-
-            var bar = Ui.Solid("Swatch", row.transform, swatch);
+            var bar = Ui.Solid("Swatch", row, canEdit ? swatch : Theme.WithAlpha(swatch, 0.55f));
             bar.raycastTarget = false;
             Ui.Fixed(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(14f, 0f), new Vector2(5f, 26f));
+                new Vector2(2f, 0f), new Vector2(5f, 26f));
 
-            var label = Ui.Label("Value", row.transform, text, Theme.H4,
+            var label = Ui.Label("Value", row, text, Theme.H4,
                 Theme.WithAlpha(ink, canEdit ? 0.90f : 0.50f), TextAlignmentOptions.Left);
             label.characterSpacing = 2f;
             Ui.Fixed(label.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(30f, 0f), new Vector2(420f, 36f));
+                new Vector2(26f, 0f), new Vector2(390f, 36f));
+
+            var line = Ui.Solid("Rule", row, Theme.WithAlpha(ink, canEdit ? 0.18f : 0.10f));
+            line.raycastTarget = false;
+            Ui.Fixed(line.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
+                Vector2.zero, new Vector2(472f, 1f));
+
+            if (!canEdit)
+            {
+                return;
+            }
+
+            var arrow = Ui.Label("Arrow", row, "→", Theme.H4,
+                Theme.WithAlpha(ink, 0.38f), TextAlignmentOptions.Right);
+            Ui.Fixed(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                new Vector2(-4f, 0f), new Vector2(36f, 34f));
+
+            HollowUi.RowHit(row, () => onClick?.Invoke(), onHover: on =>
+            {
+                label.color = Theme.WithAlpha(ink, on ? 1f : 0.90f);
+                arrow.color = Theme.WithAlpha(ink, on ? 0.85f : 0.38f);
+                line.color = Theme.WithAlpha(ink, on ? 0.42f : 0.18f);
+            });
         }
 
         // ---------------------------------------------------------------- 右侧行动
@@ -555,8 +557,8 @@ namespace Slime.Game
         }
 
         // 全屏选择器只是单列文字行：通栏细线 + 大号淡色序号 + 选中行左缘朱红标记，不画卡片底板。
-        private const float PickerLeft = 80f;
-        private const float PickerRowW = 1660f;
+        private const float PickerLeft = HollowUi.PickerLeft;
+        private const float PickerRowW = HollowUi.PickerWidth;
         private const float PickerRowH = 52f;
         private const float PickerListTop = 152f;
 
@@ -575,27 +577,7 @@ namespace Slime.Game
             var dim = Ui.Solid("Dim", pickerRoot, Theme.BgDeep, true);
             Ui.Stretch(dim.rectTransform, 0f, 0f, 0f, 0f);
 
-            var mark = Ui.Solid("Mark", pickerRoot, Theme.Seal);
-            mark.raycastTarget = false;
-            Ui.Fixed(mark.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(PickerLeft, -58f), new Vector2(6f, 46f));
-
-            var label = Ui.Label("Title", pickerRoot, title, Theme.H2, Theme.Paper,
-                TextAlignmentOptions.Left);
-            label.characterSpacing = 5f;
-            Ui.Fixed(label.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(PickerLeft + 24f, -52f), new Vector2(600f, 56f));
-
-            var sub = Ui.Label("Caption", pickerRoot, caption, Theme.Caption,
-                Theme.WithAlpha(Theme.Paper, 0.42f), TextAlignmentOptions.Right);
-            sub.characterSpacing = 3f;
-            Ui.Fixed(sub.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-(1920f - PickerLeft - PickerRowW), -64f), new Vector2(520f, 34f));
-
-            var rule = Ui.Solid("Rule", pickerRoot, Theme.WithAlpha(Theme.Paper, 0.16f));
-            rule.raycastTarget = false;
-            Ui.Fixed(rule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(PickerLeft, -124f), new Vector2(PickerRowW, 1.5f));
+            HollowUi.PickerHeader(pickerRoot, title, caption, Theme.WithAlpha(Theme.Paper, 0.42f));
 
             pickerRoot.SetAsLastSibling();
             return pickerRoot;

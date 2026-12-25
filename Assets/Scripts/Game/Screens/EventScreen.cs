@@ -476,7 +476,7 @@ namespace Slime.Game
         private void buildChoices(float narrH)
         {
             const float step = 140f;
-            const float rowH = 120f;
+            const float rowH = 112f;
             const float width = 1460f;
             float top = -(narrH + 76f);
 
@@ -486,56 +486,60 @@ namespace Slime.Game
                 string blocked = choice.Blocked != null ? choice.Blocked() : null;
                 bool enabled = blocked == null;
 
-                var row = Ui.Ticket("Choice", body, 14,
-                    Theme.WithAlpha(enabled ? Theme.Panel : Theme.PanelSunken, 0.94f),
-                    Theme.WithAlpha(enabled ? Theme.SeriesDark : Theme.Border, enabled ? 0.55f : 0.75f),
-                    1, enabled);
-                Ui.Fixed(row.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                // 选项就是通栏文字行：无底板无边框，靠左缘细条、序号与底线成行
+                var row = Ui.Node("Choice", body);
+                Ui.Fixed(row, new Vector2(0f, 1f), new Vector2(0f, 1f),
                     new Vector2(0f, top - step * i), new Vector2(width, rowH));
 
-                var btn = row.gameObject.AddComponent<Button>();
-                btn.targetGraphic = row;
-                btn.interactable = enabled;
-
-                int index = i;
-                btn.onClick.AddListener(() => onChoose(index));
-
-                // 竖条 + 序号标出「这一整块都是按钮」
-                var accent = Ui.Solid("Accent", row.transform, enabled ? Theme.SeriesDark : Theme.Border);
+                var accent = Ui.Solid("Accent", row, enabled ? Theme.SeriesDark : Theme.WithAlpha(Theme.Border, 0.8f));
                 accent.raycastTarget = false;
                 Ui.Fixed(accent.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(0f, 0f), new Vector2(6f, 72f));
+                    new Vector2(0f, 0f), new Vector2(5f, 68f));
 
-                var num = Ui.Label("Num", row.transform, "0" + (i + 1), 42,
-                    enabled ? Theme.WithAlpha(Theme.Lighten(Theme.SeriesDark, 0.25f), 0.95f) : Theme.TextFaint,
+                var num = Ui.Label("Num", row, "0" + (i + 1), 42,
+                    enabled ? Theme.WithAlpha(Theme.Lighten(Theme.SeriesDark, 0.35f), 0.95f) : Theme.TextFaint,
                     TextAlignmentOptions.Left);
                 num.fontStyle = FontStyles.Bold;
                 Ui.Fixed(num.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(36f, 0f), new Vector2(84f, 52f));
+                    new Vector2(32f, 0f), new Vector2(84f, 52f));
 
-                var caption = Ui.Label("Caption", row.transform,
+                var caption = Ui.Label("Caption", row,
                     choice.Caption + (enabled ? string.Empty : "（" + blocked + "）"),
                     Theme.H3, enabled ? Theme.Paper : Theme.TextFaint, TextAlignmentOptions.Left);
                 caption.characterSpacing = 2f;
                 Ui.Fixed(caption.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(128f, 22f), new Vector2(width - 220f, 44f));
+                    new Vector2(122f, 20f), new Vector2(width - 220f, 44f));
 
-                var detail = Ui.Label("Detail", row.transform, choice.Detail, Theme.Body,
+                var detail = Ui.Label("Detail", row, choice.Detail, Theme.Body,
                     enabled ? Theme.TextDim : Theme.TextFaint, TextAlignmentOptions.Left);
                 Ui.Fixed(detail.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(128f, -26f), new Vector2(width - 220f, 34f));
+                    new Vector2(122f, -24f), new Vector2(width - 220f, 34f));
 
-                if (enabled)
+                var rule = Ui.Solid("Rule", row, Theme.WithAlpha(Theme.Paper, 0.10f));
+                rule.raycastTarget = false;
+                Ui.Fixed(rule.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
+                    Vector2.zero, new Vector2(width, 1f));
+
+                row.localScale = Vector3.one * 0.97f;
+                Tween.Scale(row, 0.97f, 1f, 0.26f, Easing.OutBack, null, 0.05f * i);
+
+                if (!enabled)
                 {
-                    var arrow = Ui.Label("Arrow", row.transform, "→", Theme.H2,
-                        Theme.WithAlpha(Theme.Paper, 0.55f), TextAlignmentOptions.Right);
-                    Ui.Fixed(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                        new Vector2(-36f, 0f), new Vector2(56f, 48f));
-
-                    var rt = row.rectTransform;
-                    rt.localScale = Vector3.one * 0.97f;
-                    Tween.Scale(rt, 0.97f, 1f, 0.26f, Easing.OutBack, null, 0.05f * i);
+                    continue;
                 }
+
+                var arrow = Ui.Label("Arrow", row, "→", Theme.H2,
+                    Theme.WithAlpha(Theme.Paper, 0.42f), TextAlignmentOptions.Right);
+                Ui.Fixed(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                    new Vector2(-18f, 0f), new Vector2(56f, 48f));
+
+                int index = i;
+                HollowUi.RowHit(row, () => onChoose(index), onHover: on =>
+                {
+                    detail.color = on ? Theme.WithAlpha(Theme.Paper, 0.86f) : Theme.TextDim;
+                    arrow.color = Theme.WithAlpha(Theme.Paper, on ? 0.92f : 0.42f);
+                    arrow.rectTransform.anchoredPosition = new Vector2(on ? -30f : -18f, 0f);
+                }, sfx: null);
             }
         }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Slime.Core;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -133,14 +134,20 @@ namespace Slime.Game
         }
     }
 
-    /// <summary>指针进入时回调；只用于把鼠标悬停接入纵向选中态，不承载任何视觉。</summary>
-    public sealed class HollowPointer : MonoBehaviour, IPointerEnterHandler
+    /// <summary>指针进入/离开时回调；只用于把鼠标悬停接入选中态或行的提亮，不承载任何视觉。</summary>
+    public sealed class HollowPointer : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
         public Action onEnter;
+        public Action onExit;
 
         public void OnPointerEnter(PointerEventData eventData)
         {
             onEnter?.Invoke();
+        }
+
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            onExit?.Invoke();
         }
     }
 
@@ -522,6 +529,125 @@ namespace Slime.Game
                     cg.alpha = Mathf.LerpUnclamped(from, to, k);
                 }
             }, Easing.OutQuad, done, delay);
+        }
+
+        // 全屏选择器与长列表共用的落位：左缘 80、通栏 1660，手机横屏左右各留 80。
+        public const float PickerLeft = 80f;
+        public const float PickerWidth = 1660f;
+
+        /// <summary>全屏列表顶栏：左上朱红短杠 + 标题 + 右上小注，下方一条通栏细线。所有选择器共用同一组落位。</summary>
+        public static void PickerHeader(Transform parent, string title, string caption, Color captionColor)
+        {
+            var mark = Ui.Solid("Mark", parent, Theme.Seal);
+            mark.raycastTarget = false;
+            Ui.Fixed(mark.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(PickerLeft, -58f), new Vector2(6f, 46f));
+
+            var label = Ui.Label("Title", parent, title, Theme.H2, Theme.Paper, TextAlignmentOptions.Left);
+            label.characterSpacing = 5f;
+            Ui.Fixed(label.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(PickerLeft + 24f, -52f), new Vector2(900f, 56f));
+
+            var sub = Ui.Label("Caption", parent, caption, Theme.Caption, captionColor, TextAlignmentOptions.Right);
+            sub.characterSpacing = 3f;
+            Ui.Fixed(sub.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(PickerLeft + PickerWidth - 1920f, -64f), new Vector2(640f, 34f));
+
+            var rule = Ui.Solid("Rule", parent, Theme.WithAlpha(Theme.Paper, 0.16f));
+            rule.raycastTarget = false;
+            Ui.Fixed(rule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(PickerLeft, -124f), new Vector2(PickerWidth, 1.5f));
+        }
+
+        /// <summary>
+        /// 整行透明命中区：整行可点，播放指定音效，悬停进入/离开交给调用方提亮行内文字或移动箭头。
+        /// </summary>
+        public static Button RowHit(RectTransform row, Action onClick, Action<bool> onHover = null, string sfx = "ui_click")
+        {
+            var hit = Ui.Solid("Hit", row, new Color(1f, 1f, 1f, 0.001f), true);
+            Ui.Stretch(hit.rectTransform, 0f, 0f, 0f, 0f);
+            var btn = hit.gameObject.AddComponent<Button>();
+            btn.transition = Selectable.Transition.None;
+
+            if (onClick != null)
+            {
+                btn.onClick.AddListener(() =>
+                {
+                    if (!string.IsNullOrEmpty(sfx) && GameApp.I != null)
+                    {
+                        GameApp.I.Audio.PlaySfx(sfx);
+                    }
+
+                    onClick();
+                });
+            }
+
+            if (onHover != null)
+            {
+                var pointer = row.gameObject.AddComponent<HollowPointer>();
+                pointer.onEnter = () => onHover(true);
+                pointer.onExit = () => onHover(false);
+            }
+
+            return btn;
+        }
+
+        // ---- 选牌网格：从牌组里挑一张牌（锻造升级 / 商店移除 / 奖励替换）一律摊开真实卡面。
+        // 卡面按 216×312 的本地坐标系排字，只用 Root 放大到 1.4 倍就位，不能拉伸父节点。
+        public const int CardColumns = 5;
+        public const float CardCellW = 302f;
+        public const float CardCellH = 437f;
+        public const float CardCellGap = 16f;
+        public const float CardScale = CardCellW / CardView.W;
+
+        /// <summary>装进滚动内容的卡牌网格壳：GridLayoutGroup 排 5 列。填完卡再调 PadCardGrid 补空位。</summary>
+        public static RectTransform CardGrid(RectTransform content, int count)
+        {
+            int rows = (count + CardColumns - 1) / CardColumns;
+            var gridNode = Ui.Node("Grid", content);
+            var grid = Ui.Grid(gridNode, new Vector2(CardCellW, CardCellH),
+                new Vector2(CardCellGap, CardCellGap), CardColumns);
+            grid.padding = new RectOffset(0, 0, 0, 0);
+            grid.childAlignment = TextAnchor.MiddleCenter;
+
+            Ui.FixedSize(gridNode.gameObject,
+                CardColumns * CardCellW + (CardColumns - 1) * CardCellGap,
+                rows * CardCellH + (rows - 1) * CardCellGap);
+            return gridNode;
+        }
+
+        /// <summary>网格填完后在行尾补空位：GridLayoutGroup 按子节点顺序排位，空位必须追加在最后。</summary>
+        public static void PadCardGrid(RectTransform grid, int count)
+        {
+            int rows = (count + CardColumns - 1) / CardColumns;
+            for (int i = 0; i < rows * CardColumns - count; i++)
+            {
+                Ui.Node("Pad", grid);
+            }
+        }
+
+        /// <summary>在网格里放一张真实卡面（一格一壳，命中由卡面自身的按钮处理）。</summary>
+        public static CardView CardCell(RectTransform grid, CardInstance card, Action<CardView> onClick)
+        {
+            var cell = Ui.Node("Cell", grid);
+            var view = CardView.Create(cell, card, onClick);
+            if (view != null && view.Root != null)
+            {
+                view.Root.localScale = Vector3.one * CardScale;
+            }
+
+            return view;
+        }
+
+        /// <summary>卡面右上角的小角签：已升级 / 持有张数。</summary>
+        public static void CardCellTag(RectTransform cardRoot, string text, Color color)
+        {
+            var chip = Ui.Ticket("Tag", cardRoot, 6, Theme.WithAlpha(Theme.Ink, 0.88f),
+                Theme.WithAlpha(color, 0.8f), 1);
+            Ui.Fixed(chip.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-12f, -18f), new Vector2(96f, 32f));
+            var label = Ui.Label("T", chip.transform, text, 20, color, TextAlignmentOptions.Center);
+            Ui.Stretch(label.rectTransform, 2f, 2f, 2f, 2f);
         }
 
         /// <summary>纯文字点击项：透明命中区 + 文字 + 可选 1px 线，不画底板。</summary>

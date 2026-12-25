@@ -149,20 +149,13 @@ namespace Slime.Game
                 rt.localScale = Vector3.one * (CardScale * 0.84f);
                 Tween.Scale(rt, CardScale * 0.84f, CardScale, 0.3f, Easing.OutBack, null, 0.05f * i);
 
-                // 价签贴在卡底正下方，与卡面同宽、同左缘（卡锚在底边中心，卡左缘 = 卡中心 - 半宽）
-                float tagX = left + step * i - cardW * 0.5f + 4f;
-                float tagY = cardBottom - PriceGap;
-                var tag = Ui.Ticket("Price", body, 8,
-                    Theme.WithAlpha(Theme.PanelSunken, 0.96f),
-                    Theme.WithAlpha(offer.Sold ? Theme.Border : Theme.Gold, 0.7f), 1);
-                Ui.Fixed(tag.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 1f),
-                    new Vector2(tagX, tagY), new Vector2(cardW - 8f, PriceH));
-
-                var priceText = Ui.Label("T", tag.transform,
-                    offer.Sold ? "已 售 出" : offer.Price.ToString() + " 金 币",
+                // 价签只用一行文字贴在卡底正下方、与卡面同宽居中，不再画票券小框
+                var price = Ui.Label("Price", body,
+                    offer.Sold ? "已 售 出" : offer.Price + " 金 币",
                     Theme.H4, offer.Sold ? Theme.TextFaint : Theme.Gold, TextAlignmentOptions.Center);
-                priceText.characterSpacing = 2f;
-                Ui.Stretch(priceText.rectTransform, 4f, 2f, 4f, 2f);
+                price.characterSpacing = 2f;
+                Ui.Fixed(price.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 1f),
+                    new Vector2(left + step * i, cardBottom - PriceGap), new Vector2(cardW, PriceH));
 
                 // 售出的牌要在重建时就压暗并关掉交互。
                 // 只靠 refreshAffordability 不够——它在这之后才跑，
@@ -261,40 +254,21 @@ namespace Slime.Game
             showRemovePicker();
         }
 
-        /// <summary>列出整个牌组供挑选，删掉的那张真的从本局消失。</summary>
+        /// <summary>列出整个牌组供挑选，删掉的那张真的从本局消失。摊开真实卡面，全屏不透明底。</summary>
         private void showRemovePicker()
         {
-            var overlay = Ui.Solid("RemoveOverlay", Root, new Color(0.02f, 0.03f, 0.04f, 0.93f), true);
+            var overlay = Ui.Solid("RemoveOverlay", Root, Theme.BgDeep, true);
             overlay.rectTransform.SetAsLastSibling();
 
-            var panel = Ui.Ticket("RemovePanel", overlay.transform, 18,
-                Theme.WithAlpha(Theme.PanelRaised, 0.99f), Theme.WithAlpha(Theme.Paper, 0.2f), 1, true);
-            Ui.Fixed(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(1180f, 820f));
-            Tween.PopIn(panel.rectTransform, 0f, 0.9f);
-
-            // 左上朱红短杠 + 标题；价格在右上一行
-            var mark = Ui.Solid("Mark", panel.transform, Theme.Seal);
-            mark.raycastTarget = false;
-            Ui.Fixed(mark.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(52f, -42f), new Vector2(64f, 5f));
-
-            var title = Ui.Label("Title", panel.transform, "移 除 一 张 牌", Theme.H2, Theme.Paper,
-                TextAlignmentOptions.Left);
-            title.characterSpacing = 3f;
-            Ui.Fixed(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(50f, -62f), new Vector2(620f, 56f));
-
-            var price = Ui.Label("Price", panel.transform, "花 费 " + removePrice + " 金 币", Theme.H4,
-                Theme.Gold, TextAlignmentOptions.Right);
-            Ui.Fixed(price.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-52f, -66f), new Vector2(420f, 40f));
+            HollowUi.PickerHeader(overlay.transform, "移 除 一 张 牌",
+                "花 费 " + removePrice + " 金 币", Theme.Gold);
 
             RectTransform listContent;
-            var scroll = Ui.VerticalScroll("List", panel.transform, out listContent);
-            Ui.Fixed(scroll.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -10f), new Vector2(1060f, 580f));
+            var scroll = Ui.VerticalScroll("List", overlay.transform, out listContent);
+            Ui.Fixed(scroll.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(HollowUi.PickerLeft, -152f), new Vector2(HollowUi.PickerWidth, 780f));
 
+            // 同名牌合成一格：展示牌组里已升级最高的那张，角标写持有张数
             var composition = App.Director.DeckComposition();
             var ids = new List<int>(composition.Keys);
             ids.Sort((a, b) =>
@@ -309,19 +283,37 @@ namespace Slime.Game
                 return da.Cost != db.Cost ? da.Cost - db.Cost : da.Id - db.Id;
             });
 
+            var samples = new List<CardInstance>();
+            var ownedList = new List<int>();
             for (int i = 0; i < ids.Count; i++)
             {
-                var def = App.Cards.Get(ids[i]);
-                if (def == null)
+                CardInstance sample = null;
+                for (int d = 0; d < App.Director.Deck.Count; d++)
+                {
+                    var inst = App.Director.Deck[d];
+                    if (inst.Def.Id == ids[i] && (sample == null || inst.Level > sample.Level))
+                    {
+                        sample = inst;
+                    }
+                }
+
+                if (sample == null)
                 {
                     continue;
                 }
 
-                int cardId = ids[i];
-                int owned = composition[cardId];
-                var row = buildRemoveRow(listContent, def, owned, () =>
+                samples.Add(sample);
+                ownedList.Add(composition[ids[i]]);
+            }
+
+            var grid = HollowUi.CardGrid(listContent, samples.Count);
+            for (int i = 0; i < samples.Count; i++)
+            {
+                var sample = samples[i];
+                int owned = ownedList[i];
+                var view = HollowUi.CardCell(grid, sample, v =>
                 {
-                    if (!App.Director.RemoveFromDeck(cardId))
+                    if (!App.Director.RemoveFromDeck(sample.Def.Id))
                     {
                         return;
                     }
@@ -330,74 +322,26 @@ namespace Slime.Game
                     removeUsed = true;
 
                     App.Audio.PlaySfx("play_card");
-                    App.Toast("移除了《" + def.Name + "》");
+                    App.Toast("移除了《" + sample.Name + "》");
                     Object.Destroy(overlay.gameObject);
                     render();
                 });
-                if (row != null)
+
+                if (view != null && owned > 1)
                 {
-                    // 行宽跟随列表视口
+                    HollowUi.CardCellTag(view.Root, "×" + owned, Theme.Paper);
                 }
             }
 
-            var cancel = Ui.GhostButton("Cancel", panel.transform, "算 了", Theme.H3, () =>
+            HollowUi.PadCardGrid(grid, samples.Count);
+
+            var cancel = Ui.GhostButton("Cancel", overlay.transform, "取 消", Theme.H3, () =>
             {
+                App.Audio.PlaySfx("ui_back");
                 Object.Destroy(overlay.gameObject);
             });
-            Ui.Fixed(cancel.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 24f), new Vector2(320f, 62f));
-        }
-
-        private GameObject buildRemoveRow(RectTransform parent, CardDef def, int owned, System.Action onPick)
-        {
-            Color series = Theme.SeriesColor(def.Series);
-
-            var img = Ui.Ticket("Row", parent, 8,
-                Theme.WithAlpha(Theme.Darken(series, 0.78f), 0.94f), Theme.WithAlpha(series, 0.5f), 1, true);
-            Ui.FixedSize(img.gameObject, 1020f, 70f);
-
-            var btn = img.gameObject.AddComponent<Button>();
-            btn.targetGraphic = img;
-            var colors = btn.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1.12f, 1.12f, 1.12f, 1f);
-            colors.pressedColor = new Color(0.84f, 0.84f, 0.84f, 1f);
-            colors.fadeDuration = 0.08f;
-            btn.colors = colors;
-            btn.onClick.AddListener(() =>
-            {
-                App.Audio.PlaySfx("ui_click");
-                Tween.Punch(img.rectTransform, 0.03f, 0.2f);
-                onPick();
-            });
-
-            var bar = Ui.Solid("SeriesBar", img.transform, series);
-            bar.raycastTarget = false;
-            Ui.Fixed(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(0f, 0f), new Vector2(5f, 44f));
-
-            var cost = Ui.Label("Cost", img.transform, def.Cost.ToString(), Theme.H3,
-                Theme.Lighten(series, 0.45f), TextAlignmentOptions.Center);
-            Ui.Fixed(cost.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(46f, 0f), new Vector2(48f, 42f));
-
-            var name = Ui.Label("Name", img.transform, def.Name, Theme.H4, Theme.Paper, TextAlignmentOptions.Left);
-            Ui.Fixed(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(84f, 12f), new Vector2(380f, 32f));
-
-            var desc = Ui.Label("Desc", img.transform, def.Text(0), Theme.Caption, Theme.TextDim, TextAlignmentOptions.Left);
-            Ui.Fixed(desc.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(84f, -18f), new Vector2(840f, 24f));
-
-            if (owned > 1)
-            {
-                var count = Ui.Label("Count", img.transform, "×" + owned, Theme.Caption,
-                    Theme.TextFaint, TextAlignmentOptions.Right);
-                Ui.Fixed(count.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                    new Vector2(-32f, 0f), new Vector2(70f, 26f));
-            }
-
-            return img.gameObject;
+            Ui.Fixed(cancel.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f),
+                new Vector2(HollowUi.PickerLeft, 34f), new Vector2(200f, 62f));
         }
     }
 }
