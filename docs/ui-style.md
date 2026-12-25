@@ -100,6 +100,7 @@ Row(x=80, w=1660, h≈112~116)
 - 悬停：标题 alpha `0.72 → 1.0`，箭头左移 12–18px 并提亮；离开复位。
 - 禁用行：不挂 `RowHit`，序号/说明用 `TextFaint`，色条降 alpha。
 - 值行（如「难度 / 起手 / 禁选」）：右侧箭头 0.38，点击打开对应 Picker；不可编辑时整行无命中。
+- 存档/进度摘要（`RunConfirmScreen.BuildSummary`）：左缘 80 起，`ChapterNo` Caption → 章节名 H1 → 两块大数字读数（进度 `Display 96` 粗体 + 单位 H4 + 说明 Caption；生命 64 粗体 + 8px 血条 `Seal` 填充），中间 1.5px 竖线分隔，底部通栏细线。整屏不套纸色底板，读数直接压在 `Veil 0.62 + ScrimLeft` 的暗底上。
 
 ### 5.4 卡牌网格（选牌唯一形态）
 
@@ -158,7 +159,7 @@ HollowUi.PadCardGrid(grid, cards.Count);                    // 必须在填完�
 | `BootScreen` / `LoginScreen` | 全屏品牌页，无选择器 |
 | `HomeScreen` | 背景舞台 + `HollowMenu` 纵向文字菜单 + 底部 `LinkButton`；节庆装饰走 `Festival` |
 | `ModeSelectScreen` | 两行文字选项（01 冒险 / 02 无限年），左缘系列色条、大序号、标题、副文、箭头；`Veil` 0.62 + 左侧压暗 |
-| `RunConfirmScreen` | 左侧纸票概要（难度/起手/禁选三行值行）+ 右侧行动列；行点击进不透明 Picker |
+| `RunConfirmScreen` | 顶栏 `PickerHeader`（`存档进程`/`新的 一局` + 模式与 NO.）；有存档时摘要（章节 + 进度/生命大数字 + 血条）+ 通栏细线；难度分段 + 起手/禁选值行；右侧行动列，行点击进不透明 Picker |
 | `ChapterScreen` | 三张遭遇卡面海报选一（卡面即内容） |
 | `NodeScreen` / `TreasureScreen` | 展示节点/宝箱与卡面，无选项列表 |
 | `RestScreen` | 两行文字选项（01 锻造 / 02 休息）+ 锻造卡面网格 + 底部跳过 Ghost |

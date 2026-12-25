@@ -9,8 +9,8 @@ namespace Slime.Game
 {
     /// <summary>
     /// 存档进程确认 / 新局配置。继续局只读展示当前进度与难度、起手、禁选；
-    /// 新开局状态在左侧纸票底部三行选择难度、起手与禁选系列，
-    /// 起手与禁选点开全屏 5×3 十五格选择器。整屏零说明小字。
+    /// 新开局在左侧文字行底部三行选择难度、起手与禁选系列，
+    /// 起手与禁选点开全屏单列文字选择器。整屏零说明小字。
     /// </summary>
     public sealed class RunConfirmScreen : Screen
     {
@@ -39,15 +39,6 @@ namespace Slime.Game
 
         protected override void Build()
         {
-            var veil = Ui.Solid("Veil", Root, new Color(0f, 0f, 0f, 0.30f));
-            veil.raycastTarget = false;
-
-            // 右栏落在亮城堡上，单独压一层由左至右加深的幕，小字与次级按钮才读得清
-            var sideShade = Ui.Panel("SideShade", Root,
-                SpriteForge.ScrimH(64, 64, Color.black, 0f, 0.66f), Color.white);
-            Ui.Stretch(sideShade.rectTransform, 0f, 0f, 0f, 0f);
-            sideShade.raycastTarget = false;
-
             var director = App.Director;
             bool sameMode = director.Endless == wantEndless;
             hasRun = director.DeckCount > 0 || App.Meta.RunDeck.Count > 0;
@@ -67,229 +58,143 @@ namespace Slime.Game
                 ban = director.Ban;
             }
 
+            // 底图只作底纹：整屏压暗，左侧再叠一层由左至右渐淡的幕，文字直接落在暗底上。
+            var veil = Ui.Solid("Veil", Root, Theme.WithAlpha(Theme.BgDeep, 0.62f));
+            veil.raycastTarget = false;
+            Ui.Stretch(veil.rectTransform, 0f, 0f, 0f, 0f);
+
+            var scrim = Ui.Panel("ScrimLeft", Root,
+                SpriteForge.ScrimH(64, 64, new Color(0f, 0f, 0f, 1f), 0.84f, 0f), Color.white);
+            scrim.raycastTarget = false;
+            Ui.Fixed(scrim.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                Vector2.zero, new Vector2(1440f, 1080f));
+
+            // 顶栏：左上朱红短杠 + 标题，右上模式与编号，下面一道通栏细线。
+            string modeName = director.Endless ? "无 限 年" : "冒 险";
+            string title = hasRun ? "存 档 进 程" : "新 的 一 局";
+            string caption = hasRun
+                ? modeName + " · NO. " + (director.Chapter * 100 + director.Floor + 1)
+                : (wantEndless ? "无 限 年" : "冒 险");
+            HollowUi.PickerHeader(Root, title, caption, Theme.WithAlpha(Theme.Paper, 0.45f));
+
+            float configTop;
+            if (hasRun)
+            {
+                BuildSummary(director);
+                configTop = -496f;
+            }
+            else
+            {
+                configTop = -188f;
+            }
+
+            loadoutRoot = Ui.Node("Loadout", Root);
+            Ui.Fixed(loadoutRoot, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(HollowUi.PickerLeft, configTop), new Vector2(1240f, 210f));
+            BuildLoadoutRows();
+
             if (configMode)
             {
-                if (hasRun)
-                {
-                    BuildTicket(director);
-                }
-                else
-                {
-                    BuildNewTicket();
-                }
-
                 BuildConfigActions();
             }
             else
             {
-                BuildTicket(director);
                 BuildContinueActions();
             }
         }
 
-        // ---------------------------------------------------------------- 左侧纸票
+        // ---------------------------------------------------------------- 存档进度（只读）
 
-        /// <summary>已有存档时：纸票存根记录当前进度，底部三行放新局配置。</summary>
-        private void BuildTicket(RunDirector director)
+        /// <summary>章节、楼层与生命三块大字读数，底部一道通栏细线与新局配置分隔。</summary>
+        private void BuildSummary(RunDirector director)
         {
-            const float w = 680f;
-            const float h = 940f;
-            Vector2 pos = new Vector2(-330f, 12f);
+            const float left = HollowUi.PickerLeft;
+            Color paper = Theme.Paper;
 
-            var ticket = MakeTicketBase(w, h, pos, director, false);
-
-            Color ink = Theme.Ink;
-            Color inkSoft = Theme.WithAlpha(Theme.Ink, 0.62f);
-            Color inkFaint = Theme.WithAlpha(Theme.Ink, 0.40f);
-
-            // 章节
             string chapterNo = "第 " + "一二三四五六七八九十"[Mathf.Clamp(director.Chapter - 1, 0, 9)] + " 章";
-            var chNo = Ui.Label("ChapterNo", ticket, chapterNo, Theme.Caption, inkSoft,
+            var chNo = Ui.Label("ChapterNo", Root, chapterNo, Theme.Caption, Theme.WithAlpha(paper, 0.50f),
                 TextAlignmentOptions.Left);
             chNo.characterSpacing = 4f;
             Ui.Fixed(chNo.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(56f, -244f), new Vector2(400f, 30f));
+                new Vector2(left, -152f), new Vector2(400f, 30f));
 
-            var chName = Ui.Label("ChapterName", ticket, director.ChapterName, 44, ink,
+            var chName = Ui.Label("ChapterName", Root, director.ChapterName, Theme.H1, paper,
                 TextAlignmentOptions.Left);
             chName.characterSpacing = 3f;
             Ui.Fixed(chName.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(54f, -272f), new Vector2(560f, 58f));
+                new Vector2(left - 2f, -186f), new Vector2(900f, 70f));
 
-            // 层号：巨大数字 + 右侧小注
-            var floorNo = Ui.Label("FloorNo", ticket, (director.Floor + 1).ToString("00"),
-                108, ink, TextAlignmentOptions.BottomLeft);
+            // 进度：大号楼层数 + 层 + 总数说明
+            var floorLabel = Ui.Label("FloorLabel", Root, "进 度", Theme.Caption, Theme.WithAlpha(paper, 0.45f),
+                TextAlignmentOptions.Left);
+            floorLabel.characterSpacing = 4f;
+            Ui.Fixed(floorLabel.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(left, -282f), new Vector2(300f, 30f));
+
+            var floorNo = Ui.Label("FloorNo", Root, (director.Floor + 1).ToString("00"), Theme.Display, paper,
+                TextAlignmentOptions.BottomLeft);
             floorNo.fontStyle = FontStyles.Bold;
             Ui.Fixed(floorNo.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(48f, -334f), new Vector2(300f, 126f));
+                new Vector2(left - 4f, -310f), new Vector2(280f, 118f));
 
-            var floorUnit = Ui.Label("FloorUnit", ticket, "层", 36, inkSoft, TextAlignmentOptions.Left);
+            var floorUnit = Ui.Label("FloorUnit", Root, "层", Theme.H4, Theme.WithAlpha(paper, 0.55f),
+                TextAlignmentOptions.Left);
             Ui.Fixed(floorUnit.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(196f, -404f), new Vector2(80f, 44f));
+                new Vector2(left + 128f, -396f), new Vector2(80f, 40f));
 
-            string total = director.Endless
-                ? "无 尽"
-                : "共 " + EnemyRoster.FloorsPerChapter + " 层";
-            var floorTotal = Ui.Label("FloorTotal", ticket, total, Theme.Caption, inkFaint,
+            string total = director.Endless ? "无 尽" : "共 " + EnemyRoster.FloorsPerChapter + " 层";
+            var floorTotal = Ui.Label("FloorTotal", Root, total, Theme.Caption, Theme.WithAlpha(paper, 0.42f),
                 TextAlignmentOptions.Left);
             floorTotal.characterSpacing = 2f;
             Ui.Fixed(floorTotal.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(196f, -448f), new Vector2(240f, 30f));
+                new Vector2(left + 196f, -400f), new Vector2(240f, 30f));
 
-            // 生命
-            var hpLabel = Ui.Label("HpLabel", ticket, "生 命", Theme.Caption, inkSoft,
+            var divider = Ui.Solid("Divider", Root, Theme.WithAlpha(paper, 0.12f));
+            divider.raycastTarget = false;
+            Ui.Fixed(divider.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(left + 428f, -292f), new Vector2(1.5f, 112f));
+
+            // 生命：读数 + 朱红血条
+            const float hpX = left + 484f;
+            var hpLabel = Ui.Label("HpLabel", Root, "生 命", Theme.Caption, Theme.WithAlpha(paper, 0.45f),
                 TextAlignmentOptions.Left);
             hpLabel.characterSpacing = 4f;
             Ui.Fixed(hpLabel.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(56f, -506f), new Vector2(300f, 30f));
+                new Vector2(hpX, -282f), new Vector2(300f, 30f));
 
-            var hpValue = Ui.Label("HpValue", ticket,
-                director.Hp + " / " + director.HpMax, 42, ink, TextAlignmentOptions.Left);
+            var hpValue = Ui.Label("HpValue", Root, director.Hp + " / " + director.HpMax, 64, paper,
+                TextAlignmentOptions.Left);
             hpValue.fontStyle = FontStyles.Bold;
             Ui.Fixed(hpValue.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(54f, -534f), new Vector2(400f, 56f));
+                new Vector2(hpX - 2f, -316f), new Vector2(600f, 78f));
 
-            var track = Ui.Solid("HpTrack", ticket, Theme.WithAlpha(ink, 0.14f));
+            const float hpBarW = 560f;
+            var track = Ui.Solid("HpTrack", Root, Theme.WithAlpha(paper, 0.14f));
             track.raycastTarget = false;
             Ui.Fixed(track.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(56f, -602f), new Vector2(568f, 10f));
+                new Vector2(hpX, -412f), new Vector2(hpBarW, 8f));
 
             float pct = director.HpMax > 0 ? Mathf.Clamp01((float)director.Hp / director.HpMax) : 0f;
             if (pct > 0f)
             {
                 var fill = Ui.Solid("HpFill", track.transform, Theme.Seal);
                 fill.raycastTarget = false;
-                fill.rectTransform.anchorMin = new Vector2(0f, 0f);
-                fill.rectTransform.anchorMax = new Vector2(0f, 1f);
-                fill.rectTransform.pivot = new Vector2(0f, 0.5f);
-                fill.rectTransform.offsetMin = Vector2.zero;
-                fill.rectTransform.offsetMax = Vector2.zero;
-                fill.rectTransform.sizeDelta = new Vector2(568f * pct, 0f);
+                var rt = fill.rectTransform;
+                rt.anchorMin = new Vector2(0f, 0f);
+                rt.anchorMax = new Vector2(0f, 1f);
+                rt.pivot = new Vector2(0f, 0.5f);
+                rt.offsetMin = Vector2.zero;
+                rt.offsetMax = Vector2.zero;
+                rt.sizeDelta = new Vector2(hpBarW * pct, 0f);
             }
 
-            CreateLoadoutRoot(ticket, -634f);
-        }
-
-        /// <summary>没有存档时：纸票只放目标模式与三行新局配置。</summary>
-        private void BuildNewTicket()
-        {
-            const float w = 680f;
-            const float h = 560f;
-            Vector2 pos = new Vector2(-330f, 24f);
-
-            Color ink = Theme.Ink;
-
-            var shadow = Ui.Ticket("TicketShadow", Root, 22, new Color(0f, 0f, 0f, 0.42f), Color.clear, 0);
-            Ui.Fixed(shadow.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                pos + new Vector2(12f, -16f), new Vector2(w, h));
-            shadow.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -1.2f);
-
-            var ticket = Ui.Ticket("Ticket", Root, 22, Theme.Paper, Theme.WithAlpha(ink, 0.12f), 1);
-            Ui.Fixed(ticket.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(w, h));
-            ticket.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -1.2f);
-
-            var head = Ui.Label("Head", ticket.transform, "新 的 一 局", Theme.Caption,
-                Theme.WithAlpha(ink, 0.72f), TextAlignmentOptions.Left);
-            head.characterSpacing = 5f;
-            Ui.Fixed(head.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(56f, -40f), new Vector2(320f, 30f));
-
-            var perf = Ui.Solid("Perf", ticket.transform, Theme.WithAlpha(ink, 0.22f));
-            perf.raycastTarget = false;
-            Ui.Fixed(perf.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -92f), new Vector2(w - 112f, 1.5f));
-
-            var mode = Ui.Label("Mode", ticket.transform, wantEndless ? "无 限 年" : "冒 险",
-                80, ink, TextAlignmentOptions.Left);
-            mode.characterSpacing = 4f;
-            mode.fontStyle = FontStyles.Bold;
-            Ui.Fixed(mode.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(52f, -116f), new Vector2(540f, 108f));
-
-            var seal = Ui.Ticket("Seal", ticket.transform, 8, Theme.Seal, Theme.WithAlpha(Theme.Paper, 0.5f), 2);
-            Ui.Fixed(seal.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-64f, -136f), new Vector2(88f, 88f));
-            seal.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 7f);
-            var sealText = Ui.Label("SealText", seal.transform, "新", 44,
-                Theme.Paper, TextAlignmentOptions.Center);
-            Ui.Stretch(sealText.rectTransform, 0f, 0f, 0f, 0f);
-
-            CreateLoadoutRoot(ticket.transform, -244f);
-        }
-
-        /// <summary>纸票底 + 顶栏（标题 / 编号 / 骑缝线）+ 模式大字 + 朱印，返回纸票节点。</summary>
-        private Transform MakeTicketBase(float w, float h, Vector2 pos, RunDirector director, bool sameMode)
-        {
-            var shadow = Ui.Ticket("TicketShadow", Root, 22, new Color(0f, 0f, 0f, 0.42f), Color.clear, 0);
-            Ui.Fixed(shadow.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                pos + new Vector2(12f, -16f), new Vector2(w, h));
-            shadow.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -1.2f);
-
-            var ticket = Ui.Ticket("Ticket", Root, 22, Theme.Paper, Theme.WithAlpha(Theme.Ink, 0.12f), 1);
-            Ui.Fixed(ticket.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), pos, new Vector2(w, h));
-            ticket.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -1.2f);
-
-            Color ink = Theme.Ink;
-            Color inkFaint = Theme.WithAlpha(Theme.Ink, 0.40f);
-
-            var head = Ui.Label("Head", ticket.transform, "存 档 进 程", Theme.Caption,
-                Theme.WithAlpha(ink, 0.72f), TextAlignmentOptions.Left);
-            head.characterSpacing = 5f;
-            Ui.Fixed(head.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(56f, -40f), new Vector2(320f, 30f));
-
-            var no = Ui.Label("No", ticket.transform, "NO. " + (director.Chapter * 100 + director.Floor + 1),
-                Theme.Caption, inkFaint, TextAlignmentOptions.Right);
-            no.characterSpacing = 3f;
-            Ui.Fixed(no.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-56f, -40f), new Vector2(260f, 30f));
-
-            // 骑缝线 + 两侧圆口
-            var perf = Ui.Solid("Perf", ticket.transform, Theme.WithAlpha(ink, 0.22f));
-            perf.raycastTarget = false;
-            Ui.Fixed(perf.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -92f), new Vector2(w - 112f, 1.5f));
-
-            Notch(ticket.transform, 0f, -92f);
-            Notch(ticket.transform, w, -92f);
-
-            // 模式大字
-            var mode = Ui.Label("Mode", ticket.transform, director.Endless ? "无 限 年" : "冒 险",
-                80, ink, TextAlignmentOptions.Left);
-            mode.characterSpacing = 4f;
-            mode.fontStyle = FontStyles.Bold;
-            Ui.Fixed(mode.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(52f, -116f), new Vector2(540f, 106f));
-
-            // 朱印：同模式盖「续」，跨模式盖「新」
-            var seal = Ui.Ticket("Seal", ticket.transform, 8, Theme.Seal, Theme.WithAlpha(Theme.Paper, 0.5f), 2);
-            Ui.Fixed(seal.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-64f, -136f), new Vector2(88f, 88f));
-            seal.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 7f);
-            var sealText = Ui.Label("SealText", seal.transform, sameMode ? "续" : "新", 44,
-                Theme.Paper, TextAlignmentOptions.Center);
-            Ui.Stretch(sealText.rectTransform, 0f, 0f, 0f, 0f);
-
-            return ticket.transform;
-        }
-
-        private static void Notch(Transform parent, float x, float y)
-        {
-            var notch = Ui.Panel("Notch", parent, SpriteForge.Circle(34, Theme.BgDeep, Color.clear, 0), Color.white);
-            notch.raycastTarget = false;
-            Ui.Fixed(notch.rectTransform, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f),
-                new Vector2(x, y), new Vector2(34f, 34f));
+            var sectionRule = Ui.Solid("SectionRule", Root, Theme.WithAlpha(paper, 0.12f));
+            sectionRule.raycastTarget = false;
+            Ui.Fixed(sectionRule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(left, -470f), new Vector2(1240f, 1.5f));
         }
 
         // ---------------------------------------------------------------- 新局配置行（难度 / 起手 / 禁选）
-
-        private void CreateLoadoutRoot(Transform parent, float topOffset)
-        {
-            loadoutRoot = Ui.Node("Loadout", parent);
-            Ui.Fixed(loadoutRoot, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(0f, topOffset), new Vector2(680f, 230f));
-            BuildLoadoutRows();
-        }
 
         private static string DifficultyReadout(int value)
         {
@@ -313,14 +218,15 @@ namespace Slime.Game
 
             Ui.ClearChildren(loadoutRoot);
 
-            Color ink = Theme.Ink;
-            Color inkSoft = Theme.WithAlpha(Theme.Ink, 0.62f);
+            Color paper = Theme.Paper;
+            Color soft = Theme.WithAlpha(paper, 0.50f);
             bool canEdit = editable;
 
-            // ---- 难度：三档文字选项（选中项墨字加粗 + 朱红短杠），下方一行读数 ----
-            RowLabel(loadoutRoot, "难 度", -6f, inkSoft);
+            // ---- 难度：三档文字选项（选中项加粗 + 朱红短杠），读数同一行靠右 ----
+            RowLabel(loadoutRoot, "难 度", 6f, soft);
 
             string[] segNames = { "简 单", "普 通", "困 难" };
+            const float segX = 120f;
             const float segW = 132f;
             for (int i = 0; i < 3; i++)
             {
@@ -328,10 +234,10 @@ namespace Slime.Game
                 bool selected = difficulty == i;
                 var seg = Ui.Node("Diff" + i, loadoutRoot);
                 Ui.Fixed(seg, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(150f + i * segW, 0f), new Vector2(segW, 46f));
+                    new Vector2(segX + i * segW, -2f), new Vector2(segW, 48f));
 
                 var segLabel = Ui.Label("T", seg, segNames[i], Theme.H4,
-                    Theme.WithAlpha(ink, selected ? (canEdit ? 0.96f : 0.72f) : (canEdit ? 0.42f : 0.28f)),
+                    Theme.WithAlpha(paper, selected ? (canEdit ? 0.96f : 0.66f) : (canEdit ? 0.42f : 0.28f)),
                     TextAlignmentOptions.Left);
                 segLabel.characterSpacing = 2f;
                 if (selected)
@@ -344,7 +250,7 @@ namespace Slime.Game
 
                 if (selected)
                 {
-                    var underline = Ui.Solid("Mark", seg, Theme.WithAlpha(Theme.Seal, canEdit ? 0.95f : 0.6f));
+                    var underline = Ui.Solid("Mark", seg, Theme.WithAlpha(Theme.Seal, canEdit ? 0.95f : 0.60f));
                     underline.raycastTarget = false;
                     Ui.Fixed(underline.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
                         new Vector2(2f, 0f), new Vector2(58f, 3f));
@@ -360,25 +266,22 @@ namespace Slime.Game
                 }
             }
 
-            string readout = DifficultyReadout(difficulty);
-            var ro = Ui.Label("Readout", loadoutRoot, readout, Theme.Caption, Theme.WithAlpha(ink, 0.70f),
-                TextAlignmentOptions.Left);
-            ro.textWrappingMode = TextWrappingModes.Normal;
-            float roH = Ui.MeasureTextHeight(readout, 472f, Theme.Caption);
+            var ro = Ui.Label("Readout", loadoutRoot, DifficultyReadout(difficulty), Theme.Caption,
+                Theme.WithAlpha(paper, 0.46f), TextAlignmentOptions.Left);
             Ui.Fixed(ro.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(150f, -54f), new Vector2(472f, roH));
+                new Vector2(segX + 3f * segW + 36f, -14f), new Vector2(680f, 34f));
 
             // ---- 起手 ----
-            RowLabel(loadoutRoot, "起 手", -110f, inkSoft);
+            RowLabel(loadoutRoot, "起 手", 84f, soft);
             string starterText = wantEndless ? "新 春" : DeckRules.StarterName(starter);
-            BuildValueRow("StarterRow", -104f, starterText, Theme.TextFaint,
-                canEdit && !wantEndless, OpenStarterPicker);
+            BuildValueRow("StarterRow", 72f, starterText, canEdit && !wantEndless, OpenStarterPicker,
+                Theme.WithAlpha(paper, 0.50f));
 
             // ---- 禁选 ----
-            RowLabel(loadoutRoot, "禁 选", -164f, inkSoft);
+            RowLabel(loadoutRoot, "禁 选", 152f, soft);
             string banText = ban <= 0 ? "不 禁" : Series.DisplayName((CardSeries)ban);
-            Color banColor = ban <= 0 ? Theme.TextFaint : Theme.SeriesColor((CardSeries)ban);
-            BuildValueRow("BanRow", -158f, banText, banColor, canEdit, OpenBanPicker);
+            Color banColor = ban <= 0 ? Theme.WithAlpha(paper, 0.36f) : Theme.SeriesColor((CardSeries)ban);
+            BuildValueRow("BanRow", 140f, banText, canEdit, OpenBanPicker, banColor);
         }
 
         private static void RowLabel(Transform parent, string text, float y, Color color)
@@ -386,32 +289,32 @@ namespace Slime.Game
             var label = Ui.Label("Label", parent, text, Theme.Caption, color, TextAlignmentOptions.Left);
             label.characterSpacing = 3f;
             Ui.Fixed(label.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(56f, y), new Vector2(94f, 34f));
+                new Vector2(0f, -y), new Vector2(104f, 34f));
         }
 
-        private void BuildValueRow(string name, float y, string text, Color swatch, bool canEdit,
-            System.Action onClick)
+        private void BuildValueRow(string name, float y, string text, bool canEdit,
+            System.Action onClick, Color swatchColor)
         {
-            Color ink = Theme.Ink;
+            Color paper = Theme.Paper;
             var row = Ui.Node(name, loadoutRoot);
             Ui.Fixed(row, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(150f, y), new Vector2(472f, 46f));
+                new Vector2(120f, -y), new Vector2(1120f, 60f));
 
-            var bar = Ui.Solid("Swatch", row, canEdit ? swatch : Theme.WithAlpha(swatch, 0.55f));
+            var bar = Ui.Solid("Swatch", row, canEdit ? swatchColor : Theme.WithAlpha(swatchColor, 0.45f));
             bar.raycastTarget = false;
             Ui.Fixed(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(2f, 0f), new Vector2(5f, 26f));
+                new Vector2(2f, 0f), new Vector2(5f, 28f));
 
             var label = Ui.Label("Value", row, text, Theme.H4,
-                Theme.WithAlpha(ink, canEdit ? 0.90f : 0.50f), TextAlignmentOptions.Left);
+                Theme.WithAlpha(paper, canEdit ? 0.92f : 0.48f), TextAlignmentOptions.Left);
             label.characterSpacing = 2f;
             Ui.Fixed(label.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(26f, 0f), new Vector2(390f, 36f));
+                new Vector2(28f, 0f), new Vector2(960f, 40f));
 
-            var line = Ui.Solid("Rule", row, Theme.WithAlpha(ink, canEdit ? 0.18f : 0.10f));
+            var line = Ui.Solid("Rule", row, Theme.WithAlpha(paper, canEdit ? 0.16f : 0.08f));
             line.raycastTarget = false;
             Ui.Fixed(line.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
-                Vector2.zero, new Vector2(472f, 1f));
+                Vector2.zero, new Vector2(1120f, 1f));
 
             if (!canEdit)
             {
@@ -419,15 +322,15 @@ namespace Slime.Game
             }
 
             var arrow = Ui.Label("Arrow", row, "→", Theme.H4,
-                Theme.WithAlpha(ink, 0.38f), TextAlignmentOptions.Right);
+                Theme.WithAlpha(paper, 0.38f), TextAlignmentOptions.Right);
             Ui.Fixed(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(-4f, 0f), new Vector2(36f, 34f));
+                new Vector2(-4f, 0f), new Vector2(40f, 36f));
 
             HollowUi.RowHit(row, () => onClick?.Invoke(), onHover: on =>
             {
-                label.color = Theme.WithAlpha(ink, on ? 1f : 0.90f);
-                arrow.color = Theme.WithAlpha(ink, on ? 0.85f : 0.38f);
-                line.color = Theme.WithAlpha(ink, on ? 0.42f : 0.18f);
+                label.color = Theme.WithAlpha(paper, on ? 1f : 0.92f);
+                arrow.color = Theme.WithAlpha(paper, on ? 0.85f : 0.38f);
+                line.color = Theme.WithAlpha(paper, on ? 0.36f : 0.16f);
             });
         }
 
