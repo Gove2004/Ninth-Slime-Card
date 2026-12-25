@@ -106,7 +106,7 @@ namespace Slime.Game
         /// <summary>Gove 的对话框贴在左上角，盖住战报行，给右上的敌方意图标签让出整块空间。</summary>
         public void Attach(RectTransform root)
         {
-            var box = Ui.Ticket("GoveBubble", root, 14,
+            var box = Ui.Flat("GoveBubble", root,
                 Theme.WithAlpha(Theme.Ink, 0.94f), Theme.WithAlpha(Theme.Accent, 0.55f), 1);
             bubble = box.rectTransform;
             Ui.Fixed(bubble, new Vector2(0f, 1f), new Vector2(0f, 1f),

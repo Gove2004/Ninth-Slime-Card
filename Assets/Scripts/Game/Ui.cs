@@ -95,10 +95,19 @@ namespace Slime.Game
             return img;
         }
 
-        /// <summary>切角票券形底板。全项目的主要承载形状，取代圆角卡片。</summary>
+        /// <summary>切角票券形底板。只给卡牌本体、遭遇卡、宝箱这类有实体美术的载体使用。</summary>
         public static Image Ticket(string name, Transform parent, int cut, Color fill, Color border, int borderWidth, bool raycast = false)
         {
             var img = Panel(name, parent, SpriteForge.CutPanel(cut, fill, border, borderWidth), Color.white);
+            img.type = Image.Type.Sliced;
+            img.raycastTarget = raycast;
+            return img;
+        }
+
+        /// <summary>直角平涂底板。给按钮、弹层、分组条、页签等界面构件使用：无切角、无浮雕渐变。</summary>
+        public static Image Flat(string name, Transform parent, Color fill, Color border, int borderWidth, bool raycast = false)
+        {
+            var img = Panel(name, parent, SpriteForge.RoundedRect(64, 64, 0, fill, border, borderWidth, false), Color.white);
             img.type = Image.Type.Sliced;
             img.raycastTarget = raycast;
             return img;
@@ -202,8 +211,8 @@ namespace Slime.Game
 
         public static Button TextButton(string name, Transform parent, string caption, int fontSize, Color fill, Color textColor, Action onClick)
         {
-            // 切角票券底 + 一圈亮边。层级靠 fill 明度与面积表达，不做浮雕贴图。
-            Image img = Ticket(name, parent, 10, fill, Theme.WithAlpha(Theme.Lighten(fill, 0.24f), 0.9f), 2, true);
+            // 直角色块 + 一圈亮边。层级靠 fill 明度与面积表达，不做浮雕贴图。
+            Image img = Flat(name, parent, fill, Theme.WithAlpha(Theme.Lighten(fill, 0.24f), 0.9f), 2, true);
             var btn = img.gameObject.AddComponent<Button>();
             AttachClickFeedback(btn, img, onClick);
 
@@ -215,12 +224,11 @@ namespace Slime.Game
         }
 
         /// <summary>
-        /// 哑光次级按钮：深色圆角板。层级靠明度差异立起来，不抢 CTA 的戏。
+        /// 哑光次级按钮：深色直角细框板。层级靠明度差异立起来，不抢 CTA 的戏。
         /// </summary>
         public static Button GhostButton(string name, Transform parent, string caption, int fontSize, Action onClick)
         {
-            var img = Ticket(name, parent, 10,
-                Theme.WithAlpha(Theme.Ink, 0.58f), Theme.WithAlpha(Theme.Paper, 0.28f), 1, true);
+            var img = Flat(name, parent, Theme.WithAlpha(Theme.Ink, 0.58f), Theme.WithAlpha(Theme.Paper, 0.30f), 1, true);
             var btn = img.gameObject.AddComponent<Button>();
             AttachClickFeedback(btn, img, onClick);
 
@@ -235,8 +243,8 @@ namespace Slime.Game
         /// </summary>
         public static Button LinkButton(string name, Transform parent, string caption, int fontSize, Action onClick)
         {
-            // 命中区：近乎全透明的面，保证整块都能点
-            var img = Solid(name, parent, new Color(1f, 1f, 1f, 0.01f));
+            // 命中区：全透明（染色不论 alpha 都会给深底提亮出一块方影，所以直接用 0）
+            var img = Solid(name, parent, new Color(0f, 0f, 0f, 0f));
             img.raycastTarget = true;
             var btn = img.gameObject.AddComponent<Button>();
 
@@ -277,11 +285,11 @@ namespace Slime.Game
         }
 
         /// <summary>
-        /// 主 CTA：整屏唯一的实心亮色块。深色字压亮面，层级靠面积与明度，不靠浮雕贴图。
+        /// 主 CTA：整屏唯一的纸白直角条。墨字压亮面，层级靠面积与明度，不靠浮雕贴图。
         /// </summary>
         public static Button PrimaryButton(string name, Transform parent, string caption, int fontSize, Action onClick)
         {
-            Image img = Ticket(name, parent, 14, Theme.Paper, Theme.Paper, 0, true);
+            Image img = Flat(name, parent, Theme.Paper, Theme.Paper, 0, true);
             var btn = img.gameObject.AddComponent<Button>();
             AttachClickFeedback(btn, img, onClick);
 

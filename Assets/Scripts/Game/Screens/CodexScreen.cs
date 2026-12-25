@@ -133,35 +133,39 @@ namespace Slime.Game
             TabButton("TabAchi", 936f, 330f, active == Tab.Achievements,
                 "成 就 档 案  " + App.Meta.Unlocked.Count + " / " + totalAchievements,
                 () => Show(Tab.Achievements));
+
+            var rule = Ui.Solid("TabRule", body, Theme.WithAlpha(Theme.Paper, 0.14f));
+            rule.raycastTarget = false;
+            Ui.Fixed(rule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(0f, -64f), new Vector2(1668f, 1.5f));
         }
 
+        /// <summary>页签就是一行文字：选中页左缘朱红短杠 + 纸白粗体，未选中压暗；不做票券底板。</summary>
         private void TabButton(string name, float x, float width, bool active, string caption, System.Action onClick)
         {
-            var face = Ui.Ticket(name, body, 10,
-                active ? Theme.Paper : Theme.WithAlpha(Theme.Ink, 0.5f),
-                active ? Theme.Paper : Theme.WithAlpha(Theme.Paper, 0.22f), 1, true);
-            Ui.Fixed(face.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(x, -4f), new Vector2(width, 54f));
+            const float tabH = 56f;
+            var tab = Ui.Node(name, body);
+            Ui.Fixed(tab, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(x, 0f), new Vector2(width, tabH));
 
-            var btn = face.gameObject.AddComponent<Button>();
-            btn.targetGraphic = face;
-            var colors = btn.colors;
-            colors.normalColor = Color.white;
-            colors.highlightedColor = new Color(1.1f, 1.1f, 1.1f, 1f);
-            colors.pressedColor = new Color(0.84f, 0.84f, 0.84f, 1f);
-            colors.fadeDuration = 0.08f;
-            btn.colors = colors;
-            btn.onClick.AddListener(() =>
+            if (active)
             {
-                App.Audio.PlaySfx("ui_click");
-                onClick();
-            });
+                var mark = Ui.Solid("Mark", tab, Theme.Seal);
+                mark.raycastTarget = false;
+                Ui.Fixed(mark.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                    new Vector2(0f, 0f), new Vector2(5f, 28f));
+            }
 
-            var label = Ui.Label("Caption", face.transform, caption, Theme.Body,
-                active ? Theme.Ink : Theme.TextDim, TextAlignmentOptions.Center);
+            var label = Ui.Label("Caption", tab, caption, Theme.Body,
+                active ? Theme.Paper : Theme.WithAlpha(Theme.Paper, 0.52f), TextAlignmentOptions.Left);
             label.characterSpacing = 2f;
             label.fontStyle = active ? FontStyles.Bold : FontStyles.Normal;
-            Ui.Stretch(label.rectTransform, 6f, 0f, 6f, 0f);
+            Ui.Fixed(label.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(18f, 0f), new Vector2(width - 18f, 40f));
+
+            HollowUi.RowHit(tab, onClick, onHover: on =>
+            {
+                label.color = active ? Theme.Paper : Theme.WithAlpha(Theme.Paper, on ? 0.88f : 0.52f);
+            });
         }
 
         // ---------------------------------------------------------------- 图鉴
@@ -205,7 +209,7 @@ namespace Slime.Game
                 }
             }
 
-            var header = Ui.Ticket("SeriesHeader", parent, 10,
+            var header = Ui.Flat("SeriesHeader", parent,
                 Theme.WithAlpha(Theme.Darken(color, 0.78f), 0.95f), Theme.WithAlpha(color, 0.6f), 1, true);
             Ui.FixedSize(header.gameObject, 1660f, 64f);
 
@@ -232,7 +236,7 @@ namespace Slime.Game
                 shown == list.Count ? Theme.Lighten(color, 0.25f) : Theme.TextDim, TextAlignmentOptions.Right);
             Ui.Fixed(count.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-152f, 0f), new Vector2(300f, 34f));
 
-            var toggle = Ui.Ticket("Toggle", header.transform, 6,
+            var toggle = Ui.Flat("Toggle", header.transform,
                 Theme.WithAlpha(color, isCollapsed ? 0.30f : 0.14f),
                 Theme.WithAlpha(color, isCollapsed ? 0.9f : 0.6f), 1);
             Ui.Fixed(toggle.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(112f, 40f));
@@ -377,7 +381,7 @@ namespace Slime.Game
 
             Color color = Theme.SeriesColor(def.Series);
 
-            var panel = Ui.Ticket("CardPanel", overlay.transform, 18,
+            var panel = Ui.Flat("CardPanel", overlay.transform,
                 Theme.WithAlpha(Theme.Panel, 0.99f), Theme.WithAlpha(Theme.Paper, 0.2f), 1, true);
             Ui.Fixed(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(1080f, 760f));
@@ -400,7 +404,7 @@ namespace Slime.Game
             Ui.Fixed(metaLabel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, -40f), new Vector2(420f, 34f));
 
             // 当前效果
-            var bodyBox = Ui.Ticket("Body", panel.transform, 10,
+            var bodyBox = Ui.Flat("Body", panel.transform,
                 Theme.PanelSunken, Theme.WithAlpha(Theme.Paper, 0.1f), 1);
             Ui.Fixed(bodyBox.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                 new Vector2(0f, -104f), new Vector2(1000f, 130f));
@@ -587,7 +591,7 @@ namespace Slime.Game
                 }
             }
 
-            var header = Ui.Ticket("EnemySection", parent, 10,
+            var header = Ui.Flat("EnemySection", parent,
                 Theme.WithAlpha(Theme.Darken(accent, 0.78f), 0.95f), Theme.WithAlpha(accent, 0.55f), 1);
             Ui.FixedSize(header.gameObject, 1660f, 64f);
 
@@ -614,7 +618,7 @@ namespace Slime.Game
             bool known = App.Meta.DiscoveredEnemies.Contains(def.Id);
             Color accent = Theme.SeriesColor(def.Accent);
 
-            var row = Ui.Ticket("Enemy" + def.Id, parent, 10,
+            var row = Ui.Flat("Enemy" + def.Id, parent,
                 Theme.WithAlpha(Theme.PanelSunken, 1f),
                 Theme.WithAlpha(known ? accent : Theme.Border, known ? 0.34f : 0.46f), 1, known);
             Ui.FixedSize(row.gameObject, 1600f, 112f);
@@ -640,7 +644,7 @@ namespace Slime.Game
             stripe.raycastTarget = false;
             Ui.Fixed(stripe.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 4f), new Vector2(5f, 104f));
 
-            var frame = Ui.Ticket("Portrait", row.transform, 10,
+            var frame = Ui.Flat("Portrait", row.transform,
                 Theme.WithAlpha(Theme.Panel, 1f), Theme.WithAlpha(known ? accent : Theme.Border, 0.35f), 1);
             Ui.Fixed(frame.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(24f, 0f), new Vector2(96f, 96f));
 
@@ -689,7 +693,7 @@ namespace Slime.Game
             overlay.gameObject.AddComponent<Button>().onClick.AddListener(() => Object.Destroy(overlay.gameObject));
 
             Color accent = Theme.SeriesColor(def.Accent);
-            var panel = Ui.Ticket("EnemyPanel", overlay.transform, 18,
+            var panel = Ui.Flat("EnemyPanel", overlay.transform,
                 Theme.WithAlpha(Theme.Panel, 0.99f), Theme.WithAlpha(Theme.Paper, 0.2f), 1, true);
             Ui.Fixed(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1080f, 760f));
             Tween.PopIn(panel.rectTransform, 0f, 0.9f);
@@ -709,7 +713,7 @@ namespace Slime.Game
             var metaLabel = Ui.Label("Meta", panel.transform, meta, Theme.Body, Theme.Lighten(accent, 0.3f), TextAlignmentOptions.Right);
             Ui.Fixed(metaLabel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-40f, -40f), new Vector2(520f, 34f));
 
-            var frame = Ui.Ticket("Portrait", panel.transform, 14, Theme.PanelSunken, Theme.WithAlpha(accent, 0.45f), 1);
+            var frame = Ui.Flat("Portrait", panel.transform, Theme.PanelSunken, Theme.WithAlpha(accent, 0.45f), 1);
             Ui.Fixed(frame.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(42f, -112f), new Vector2(272f, 272f));
 
             Sprite art = ArtLib.Monster(def.Sprite);
@@ -788,7 +792,7 @@ namespace Slime.Game
             float descH = Mathf.Max(30f, Ui.MeasureTextHeight(summary, width - 40f, Theme.Caption));
             float height = 54f + descH + 16f;
 
-            var row = Ui.Ticket("Move", parent, 10, Theme.WithAlpha(Theme.Panel, 0.85f), Theme.WithAlpha(kindColor, 0.28f), 1);
+            var row = Ui.Flat("Move", parent, Theme.WithAlpha(Theme.Panel, 0.85f), Theme.WithAlpha(kindColor, 0.28f), 1);
             Ui.FixedSize(row.gameObject, width, height);
 
             var stripe = Ui.Solid("Stripe", row.transform, Theme.WithAlpha(kindColor, 0.85f));
@@ -913,7 +917,7 @@ namespace Slime.Game
                 : group == GlossaryGroup.Buff ? Theme.Accent
                 : Theme.Mana;
 
-            var header = Ui.Ticket("MechGroup", parent, 10,
+            var header = Ui.Flat("MechGroup", parent,
                 Theme.WithAlpha(Theme.Darken(accent, 0.78f), 0.95f), Theme.WithAlpha(accent, 0.55f), 1);
             Ui.FixedSize(header.gameObject, 1600f, 56f);
 
@@ -944,7 +948,7 @@ namespace Slime.Game
             float textWidth = width - 48f;
             float height = Ui.MeasureTextHeight(entry.Text, textWidth, Theme.Caption) + 56f;
 
-            var row = Ui.Ticket("Mech" + entry.Key, parent, 10,
+            var row = Ui.Flat("Mech" + entry.Key, parent,
                 Theme.WithAlpha(Theme.PanelSunken, 1f), Theme.WithAlpha(accent, 0.32f), 1);
             Ui.FixedSize(row.gameObject, width, height);
 
@@ -961,7 +965,7 @@ namespace Slime.Game
             // 靠右对齐：词条名长短不一，跟着名字排会忽左忽右。
             if (entry.EnemyOnly)
             {
-                var badge = Ui.Ticket("EnemyOnly", row.transform, 4,
+                var badge = Ui.Flat("EnemyOnly", row.transform,
                     Theme.WithAlpha(Theme.Danger, 0.16f), Theme.WithAlpha(Theme.Danger, 0.6f), 1);
                 Ui.Fixed(badge.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
                     new Vector2(-24f, -14f), new Vector2(112f, 28f));
@@ -1023,7 +1027,7 @@ namespace Slime.Game
 
             Color accent = unlocked ? Theme.Accent : (ready ? Theme.Gold : Theme.Border);
 
-            var row = Ui.Ticket("Row", parent, 10,
+            var row = Ui.Flat("Row", parent,
                 unlocked ? Theme.WithAlpha(Theme.PanelRaised, 1f) : Theme.WithAlpha(Theme.PanelSunken, 1f),
                 Theme.WithAlpha(accent, unlocked ? 0.6f : 0.35f), 1);
             Ui.FixedSize(row.gameObject, 1600f, 92f);
@@ -1060,7 +1064,7 @@ namespace Slime.Game
 
             if (unlocked)
             {
-                var tag = Ui.Ticket("Tag", row.transform, 6,
+                var tag = Ui.Flat("Tag", row.transform,
                     Theme.WithAlpha(Theme.AccentDeep, 0.35f), Theme.WithAlpha(Theme.Accent, 0.7f), 1);
                 Ui.Fixed(tag.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-26f, 0f), new Vector2(180f, 46f));
 

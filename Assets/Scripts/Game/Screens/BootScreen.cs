@@ -41,7 +41,7 @@ namespace Slime.Game
             Tween.FadeIn(title, 0.5f, 0.05f);
 
             // 朱红方印：压在竖排书名右上侧
-            var seal = Ui.Ticket("Seal", Root, 7, Theme.Seal, Theme.WithAlpha(Theme.Paper, 0.55f), 2);
+            var seal = Ui.Flat("Seal", Root, Theme.Seal, Theme.WithAlpha(Theme.Paper, 0.55f), 2);
             Ui.Fixed(seal.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(238f, -148f), new Vector2(92f, 92f));
             seal.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -3f);

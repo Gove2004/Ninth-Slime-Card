@@ -220,8 +220,8 @@ namespace Slime.Game
             fadeImage = Ui.Solid("FadeFill", FadeLayer, Theme.WithAlpha(Theme.BgDeep, 0f));
             fadeImage.raycastTarget = false;
 
-            toastBox = Ui.Ticket("ToastBox", OverlayLayer, 8,
-                Theme.WithAlpha(Theme.Ink, 0.94f), Theme.WithAlpha(Theme.Paper, 0.24f), 1);
+            toastBox = Ui.Flat("ToastBox", OverlayLayer,
+                Theme.WithAlpha(Theme.Ink, 0.94f), Theme.WithAlpha(Theme.Paper, 0.20f), 1);
             Ui.Fixed(toastBox.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -40f), new Vector2(760f, 58f));
 
             var toastMark = Ui.Solid("ToastMark", toastBox.transform, Theme.Accent);
@@ -472,8 +472,8 @@ namespace Slime.Game
             var shade = Ui.Solid("ConfirmShade", OverlayLayer, Theme.WithAlpha(Theme.BgDeep, 0.82f), true);
             shade.rectTransform.SetAsLastSibling();
 
-            var panel = Ui.Ticket("ConfirmPanel", shade.transform, 18,
-                Theme.WithAlpha(Theme.PanelRaised, 0.99f), Theme.WithAlpha(Theme.Paper, 0.18f), 1);
+            var panel = Ui.Flat("ConfirmPanel", shade.transform,
+                Theme.WithAlpha(Theme.PanelRaised, 0.99f), Theme.WithAlpha(Theme.Paper, 0.16f), 1);
             Ui.Fixed(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(860f, 340f));
             Tween.PopIn(panel.rectTransform, 0f, 0.9f);

@@ -39,7 +39,7 @@ namespace Slime.Game
             // 布局自上而下：分组标签 30 + 标题 46 + 正文 textH + 按钮 56 + 上下留白。
             float panelH = 126f + textH + 30f + 56f + 44f;
 
-            var panel = Ui.Ticket("MechanicPanel", overlay.transform, 16,
+            var panel = Ui.Flat("MechanicPanel", overlay.transform,
                 Theme.WithAlpha(Theme.PanelRaised, 0.99f), Theme.WithAlpha(accent, 0.65f), 1, true);
             Ui.Fixed(panel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 Vector2.zero, new Vector2(width, panelH));
@@ -67,7 +67,7 @@ namespace Slime.Game
 
             if (entry.EnemyOnly)
             {
-                var badge = Ui.Ticket("EnemyOnly", panel.transform, 6,
+                var badge = Ui.Flat("EnemyOnly", panel.transform,
                     Theme.WithAlpha(Theme.Danger, 0.16f), Theme.WithAlpha(Theme.Danger, 0.7f), 1);
                 Ui.Fixed(badge.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                     new Vector2(40f + 600f, -66f), new Vector2(132f, 32f));

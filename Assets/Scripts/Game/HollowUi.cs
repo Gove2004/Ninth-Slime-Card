@@ -642,7 +642,7 @@ namespace Slime.Game
         /// <summary>卡面右上角的小角签：已升级 / 持有张数。</summary>
         public static void CardCellTag(RectTransform cardRoot, string text, Color color)
         {
-            var chip = Ui.Ticket("Tag", cardRoot, 6, Theme.WithAlpha(Theme.Ink, 0.88f),
+            var chip = Ui.Flat("Tag", cardRoot, Theme.WithAlpha(Theme.Ink, 0.88f),
                 Theme.WithAlpha(color, 0.8f), 1);
             Ui.Fixed(chip.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
                 new Vector2(-12f, -18f), new Vector2(96f, 32f));

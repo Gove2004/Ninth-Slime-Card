@@ -69,51 +69,75 @@ namespace Slime.Game
             Ui.Fixed(scrim.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
                 Vector2.zero, new Vector2(1440f, 1080f));
 
-            // 顶栏：左上朱红短杠 + 标题，右上模式与编号，下面一道通栏细线。
-            string modeName = director.Endless ? "无 限 年" : "冒 险";
-            string title = hasRun ? "存 档 进 程" : "新 的 一 局";
-            string caption = hasRun
-                ? modeName + " · NO. " + (director.Chapter * 100 + director.Floor + 1)
-                : (wantEndless ? "无 限 年" : "冒 险");
-            HollowUi.PickerHeader(Root, title, caption, Theme.WithAlpha(Theme.Paper, 0.45f));
-
-            float configTop;
-            if (hasRun)
-            {
-                BuildSummary(director);
-                configTop = -496f;
-            }
-            else
-            {
-                configTop = -188f;
-            }
-
-            loadoutRoot = Ui.Node("Loadout", Root);
-            Ui.Fixed(loadoutRoot, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(HollowUi.PickerLeft, configTop), new Vector2(1240f, 210f));
-            BuildLoadoutRows();
-
+            // 顶栏：左上朱红短杠 + 模式名，右上状态读数。继续局标存档编号，配置态标新局与覆盖提示。
+            string title = wantEndless ? "无 限 年" : "冒 险";
+            string caption;
+            Color captionColor = Theme.WithAlpha(Theme.Paper, 0.45f);
             if (configMode)
             {
-                BuildConfigActions();
+                caption = hasRun ? "新 的 一 局 · 将 覆 盖 存 档" : "新 的 一 局";
+                if (hasRun)
+                {
+                    captionColor = Theme.WithAlpha(Theme.Danger, 0.92f);
+                }
             }
             else
             {
-                BuildContinueActions();
+                caption = "存 档 进 程 · NO. " + (director.Chapter * 100 + director.Floor + 1);
+            }
+
+            HollowUi.PickerHeader(Root, title, caption, captionColor);
+
+            Vector2 backAnchor;
+            Vector2 backPivot;
+            Vector2 backPos;
+            if (configMode)
+            {
+                float ctaTop = BuildConfigure(director);
+                backAnchor = new Vector2(0f, 1f);
+                backPivot = new Vector2(0f, 0.5f);
+                backPos = new Vector2(HollowUi.PickerLeft + 480f + 44f, ctaTop - 48f);
+            }
+            else
+            {
+                BuildContinue(director);
+                backAnchor = new Vector2(0f, 0f);
+                backPivot = new Vector2(0f, 0f);
+                backPos = new Vector2(HollowUi.PickerLeft, 34f);
+            }
+
+            var back = Ui.LinkButton("Back", Root, "返 回", Theme.Body, Back);
+            Ui.Fixed(back.GetComponent<RectTransform>(), backAnchor, backPivot, backPos, new Vector2(160f, 52f));
+        }
+
+        // ---------------------------------------------------------------- 继续局：存档概览 + 两个文字行动行
+
+        private static string ChapterLabel(RunDirector director)
+        {
+            return "第 " + "一二三四五六七八九十"[Mathf.Clamp(director.Chapter - 1, 0, 9)] + " 章";
+        }
+
+        private static string DifficultyName(int value)
+        {
+            switch (DeckRules.ClampDifficulty(value))
+            {
+                case DeckRules.DifficultyEasy:
+                    return "简 单";
+                case DeckRules.DifficultyHard:
+                    return "困 难";
+                default:
+                    return "普 通";
             }
         }
 
-        // ---------------------------------------------------------------- 存档进度（只读）
-
-        /// <summary>章节、楼层与生命三块大字读数，底部一道通栏细线与新局配置分隔。</summary>
-        private void BuildSummary(RunDirector director)
+        private void BuildContinue(RunDirector director)
         {
             const float left = HollowUi.PickerLeft;
             Color paper = Theme.Paper;
 
-            string chapterNo = "第 " + "一二三四五六七八九十"[Mathf.Clamp(director.Chapter - 1, 0, 9)] + " 章";
-            var chNo = Ui.Label("ChapterNo", Root, chapterNo, Theme.Caption, Theme.WithAlpha(paper, 0.50f),
-                TextAlignmentOptions.Left);
+            // 章节
+            var chNo = Ui.Label("ChapterNo", Root, ChapterLabel(director), Theme.Caption,
+                Theme.WithAlpha(paper, 0.50f), TextAlignmentOptions.Left);
             chNo.characterSpacing = 4f;
             Ui.Fixed(chNo.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(left, -152f), new Vector2(400f, 30f));
@@ -124,49 +148,49 @@ namespace Slime.Game
             Ui.Fixed(chName.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(left - 2f, -186f), new Vector2(900f, 70f));
 
-            // 进度：大号楼层数 + 层 + 总数说明
+            // 进度：大号楼层数 + 单位 + 总层数
             var floorLabel = Ui.Label("FloorLabel", Root, "进 度", Theme.Caption, Theme.WithAlpha(paper, 0.45f),
                 TextAlignmentOptions.Left);
             floorLabel.characterSpacing = 4f;
             Ui.Fixed(floorLabel.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(left, -282f), new Vector2(300f, 30f));
+                new Vector2(left, -284f), new Vector2(300f, 30f));
 
             var floorNo = Ui.Label("FloorNo", Root, (director.Floor + 1).ToString("00"), Theme.Display, paper,
                 TextAlignmentOptions.BottomLeft);
             floorNo.fontStyle = FontStyles.Bold;
             Ui.Fixed(floorNo.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(left - 4f, -310f), new Vector2(280f, 118f));
+                new Vector2(left - 4f, -312f), new Vector2(280f, 118f));
 
             var floorUnit = Ui.Label("FloorUnit", Root, "层", Theme.H4, Theme.WithAlpha(paper, 0.55f),
                 TextAlignmentOptions.Left);
             Ui.Fixed(floorUnit.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(left + 128f, -396f), new Vector2(80f, 40f));
+                new Vector2(left + 114f, -398f), new Vector2(80f, 40f));
 
             string total = director.Endless ? "无 尽" : "共 " + EnemyRoster.FloorsPerChapter + " 层";
             var floorTotal = Ui.Label("FloorTotal", Root, total, Theme.Caption, Theme.WithAlpha(paper, 0.42f),
                 TextAlignmentOptions.Left);
             floorTotal.characterSpacing = 2f;
             Ui.Fixed(floorTotal.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(left + 196f, -400f), new Vector2(240f, 30f));
+                new Vector2(left + 180f, -402f), new Vector2(240f, 30f));
 
             var divider = Ui.Solid("Divider", Root, Theme.WithAlpha(paper, 0.12f));
             divider.raycastTarget = false;
             Ui.Fixed(divider.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(left + 428f, -292f), new Vector2(1.5f, 112f));
+                new Vector2(left + 388f, -294f), new Vector2(1.5f, 110f));
 
             // 生命：读数 + 朱红血条
-            const float hpX = left + 484f;
+            const float hpX = left + 444f;
             var hpLabel = Ui.Label("HpLabel", Root, "生 命", Theme.Caption, Theme.WithAlpha(paper, 0.45f),
                 TextAlignmentOptions.Left);
             hpLabel.characterSpacing = 4f;
             Ui.Fixed(hpLabel.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(hpX, -282f), new Vector2(300f, 30f));
+                new Vector2(hpX, -284f), new Vector2(300f, 30f));
 
             var hpValue = Ui.Label("HpValue", Root, director.Hp + " / " + director.HpMax, 64, paper,
                 TextAlignmentOptions.Left);
             hpValue.fontStyle = FontStyles.Bold;
             Ui.Fixed(hpValue.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(hpX - 2f, -316f), new Vector2(600f, 78f));
+                new Vector2(hpX - 2f, -318f), new Vector2(600f, 78f));
 
             const float hpBarW = 560f;
             var track = Ui.Solid("HpTrack", Root, Theme.WithAlpha(paper, 0.14f));
@@ -188,25 +212,150 @@ namespace Slime.Game
                 rt.sizeDelta = new Vector2(hpBarW * pct, 0f);
             }
 
+            // 上一局的选择：三格小读数，只给结论不给读数表
+            Color banColor = director.Ban <= 0
+                ? Theme.WithAlpha(paper, 0.50f)
+                : Theme.SeriesColor((CardSeries)director.Ban);
+            BuildMiniStat("DiffStat", left, -456f, "难 度", DifficultyName(director.Difficulty),
+                Theme.WithAlpha(paper, 0.86f));
+            BuildMiniStat("StarterStat", left + 300f, -456f, "起 手",
+                director.Endless ? "新 春" : DeckRules.StarterName(director.StarterIndex),
+                Theme.WithAlpha(paper, 0.86f));
+            BuildMiniStat("BanStat", left + 600f, -456f, "禁 选",
+                director.Ban <= 0 ? "不 禁" : Series.DisplayName((CardSeries)director.Ban), banColor);
+
             var sectionRule = Ui.Solid("SectionRule", Root, Theme.WithAlpha(paper, 0.12f));
             sectionRule.raycastTarget = false;
             Ui.Fixed(sectionRule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(left, -470f), new Vector2(1240f, 1.5f));
+                new Vector2(left, -566f), new Vector2(HollowUi.PickerWidth, 1.5f));
+
+            // 两个行动行：左缘色条 + 大序号 + 标题/说明 + 箭头
+            ActionRow("Continue", -590f, 124f, 56, "01", "继 续 冒 险",
+                "从 " + ChapterLabel(director) + " · 第 " + (director.Floor + 1) + " 层 出 发",
+                Theme.Accent, true, Continue);
+            ActionRow("Restart", -738f, 100f, 40, "02", "重 开 一 局",
+                "放 弃 当 前 进 度 ， 重 新 选 择 难 度 与 起 手",
+                Theme.WithAlpha(paper, 0.34f), false, ConfirmRestart);
         }
 
-        // ---------------------------------------------------------------- 新局配置行（难度 / 起手 / 禁选）
-
-        private static string DifficultyReadout(int value)
+        private void BuildMiniStat(string name, float x, float top, string label, string value, Color valueColor)
         {
-            switch (DeckRules.ClampDifficulty(value))
+            Color paper = Theme.Paper;
+            var cap = Ui.Label(name + "Label", Root, label, Theme.Caption, Theme.WithAlpha(paper, 0.42f),
+                TextAlignmentOptions.Left);
+            cap.characterSpacing = 4f;
+            Ui.Fixed(cap.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(x, top), new Vector2(200f, 30f));
+
+            var val = Ui.Label(name + "Value", Root, value, Theme.H4, valueColor, TextAlignmentOptions.Left);
+            val.characterSpacing = 2f;
+            Ui.Fixed(val.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(x, top - 32f), new Vector2(400f, 40f));
+        }
+
+        private void ActionRow(string name, float top, float height, int indexSize, string index,
+            string title, string detail, Color accent, bool primary, System.Action onClick)
+        {
+            const float left = HollowUi.PickerLeft;
+            const float width = HollowUi.PickerWidth;
+            Color paper = Theme.Paper;
+
+            var row = Ui.Node(name, Root);
+            Ui.Fixed(row, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(left, top), new Vector2(width, height));
+
+            var stripe = Ui.Solid("Stripe", row, accent);
+            stripe.raycastTarget = false;
+            Ui.Fixed(stripe.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                Vector2.zero, new Vector2(primary ? 6f : 5f, height - (primary ? 44f : 40f)));
+
+            var idx = Ui.Label("Index", row, index, indexSize,
+                primary ? accent : Theme.WithAlpha(paper, 0.42f), TextAlignmentOptions.Left);
+            idx.fontStyle = FontStyles.Bold;
+            idx.characterSpacing = 2f;
+            Ui.Fixed(idx.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(36f, 0f), new Vector2(indexSize + 44f, indexSize + 16f));
+
+            float textX = primary ? 154f : 146f;
+            var titleLabel = Ui.Label("Title", row, title, primary ? 44 : Theme.H3,
+                primary ? paper : Theme.WithAlpha(paper, 0.84f), TextAlignmentOptions.Left);
+            titleLabel.characterSpacing = 4f;
+            Ui.Fixed(titleLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(textX, 18f), new Vector2(width - textX - 160f, 56f));
+
+            var detailLabel = Ui.Label("Detail", row, detail, primary ? Theme.Body : Theme.Caption,
+                Theme.WithAlpha(paper, 0.56f), TextAlignmentOptions.Left);
+            detailLabel.characterSpacing = primary ? 2f : 1f;
+            Ui.Fixed(detailLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(textX + 2f, -26f), new Vector2(width - textX - 160f, 36f));
+
+            var arrow = Ui.Label("Arrow", row, "→", primary ? 60 : 42, Theme.WithAlpha(accent, 0.9f),
+                TextAlignmentOptions.Right);
+            Ui.Fixed(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                new Vector2(primary ? -36f : -30f, 0f), new Vector2(84f, 72f));
+
+            var rule = Ui.Solid("Rule", row, Theme.WithAlpha(paper, primary ? 0.16f : 0.10f));
+            rule.raycastTarget = false;
+            Ui.Fixed(rule.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
+                Vector2.zero, new Vector2(width, 1.5f));
+
+            HollowUi.RowHit(row, () =>
             {
-                case DeckRules.DifficultyEasy:
-                    return "金币×0.80 · 奖励2选1 · 精英15%";
-                case DeckRules.DifficultyHard:
-                    return "金币×1.30 · 奖励4选1 · 精英45%";
-                default:
-                    return "金币×1.00 · 奖励3选1 · 精英30%";
+                Tween.Punch(row, 0.02f, 0.2f);
+                onClick();
+            }, onHover: on =>
+            {
+                titleLabel.color = primary ? paper : Theme.WithAlpha(paper, on ? 1f : 0.84f);
+                detailLabel.color = Theme.WithAlpha(paper, on ? 0.82f : 0.56f);
+                float arrowX = (primary ? -36f : -30f) - (on ? 14f : 0f);
+                arrow.rectTransform.anchoredPosition = new Vector2(arrowX, 0f);
+                arrow.color = Theme.WithAlpha(accent, on ? 1f : 0.9f);
+                rule.color = Theme.WithAlpha(paper, on ? 0.32f : (primary ? 0.16f : 0.10f));
+            });
+        }
+
+        // ---------------------------------------------------------------- 新局配置：难度 + 起手 + 禁选 + 开始
+
+        /// <summary>三行配置与开始按钮；返回开始按钮的顶边坐标（供返回链接对齐）。</summary>
+        private float BuildConfigure(RunDirector director)
+        {
+            const float left = HollowUi.PickerLeft;
+            Color paper = Theme.Paper;
+
+            loadoutRoot = Ui.Node("Loadout", Root);
+            Ui.Fixed(loadoutRoot, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(left, -160f), new Vector2(HollowUi.PickerWidth, 272f));
+            BuildLoadoutRows();
+
+            float ctaTop = -492f;
+            if (hasRun)
+            {
+                ctaTop = -552f;
+
+                var warnMark = Ui.Solid("WarnMark", Root, Theme.Seal);
+                warnMark.raycastTarget = false;
+                Ui.Fixed(warnMark.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                    new Vector2(left, ctaTop + 66f), new Vector2(5f, 32f));
+
+                var warn = Ui.Label("Warn", Root, "开 始 新 局 将 放 弃 当 前 存 档", Theme.H4,
+                    Theme.Danger, TextAlignmentOptions.Left);
+                warn.characterSpacing = 2f;
+                Ui.Fixed(warn.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                    new Vector2(left + 20f, ctaTop + 60f), new Vector2(620f, 42f));
+
+                var warnMeta = Ui.Label("WarnMeta", Root,
+                    ChapterLabel(director) + " · 第 " + (director.Floor + 1) + " 层", Theme.Caption,
+                    Theme.WithAlpha(paper, 0.50f), TextAlignmentOptions.Left);
+                Ui.Fixed(warnMeta.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                    new Vector2(left + 640f, ctaTop + 64f), new Vector2(420f, 32f));
             }
+
+            var start = Ui.PrimaryButton("Start", Root, wantEndless ? "开 始 无 限 年" : "开 始 冒 险",
+                Theme.H3, StartFresh);
+            Ui.Fixed(start.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(left, ctaTop), new Vector2(480f, 96f));
+
+            return ctaTop;
         }
 
         private void BuildLoadoutRows()
@@ -221,20 +370,21 @@ namespace Slime.Game
             Color paper = Theme.Paper;
             Color soft = Theme.WithAlpha(paper, 0.50f);
             bool canEdit = editable;
+            const float width = HollowUi.PickerWidth;
+            const float valueX = 140f;
 
             // ---- 难度：三档文字选项（选中项加粗 + 朱红短杠），读数同一行靠右 ----
-            RowLabel(loadoutRoot, "难 度", 6f, soft);
+            RowLabel(loadoutRoot, "难 度", 25f, soft);
 
             string[] segNames = { "简 单", "普 通", "困 难" };
-            const float segX = 120f;
-            const float segW = 132f;
+            const float segW = 144f;
             for (int i = 0; i < 3; i++)
             {
                 int index = i;
                 bool selected = difficulty == i;
                 var seg = Ui.Node("Diff" + i, loadoutRoot);
                 Ui.Fixed(seg, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(segX + i * segW, -2f), new Vector2(segW, 48f));
+                    new Vector2(valueX + i * segW, -8f), new Vector2(segW, 56f));
 
                 var segLabel = Ui.Label("T", seg, segNames[i], Theme.H4,
                     Theme.WithAlpha(paper, selected ? (canEdit ? 0.96f : 0.66f) : (canEdit ? 0.42f : 0.28f)),
@@ -246,7 +396,7 @@ namespace Slime.Game
                 }
 
                 Ui.Fixed(segLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(0f, 0f), new Vector2(segW, 40f));
+                    new Vector2(0f, 2f), new Vector2(segW, 40f));
 
                 if (selected)
                 {
@@ -269,19 +419,24 @@ namespace Slime.Game
             var ro = Ui.Label("Readout", loadoutRoot, DifficultyReadout(difficulty), Theme.Caption,
                 Theme.WithAlpha(paper, 0.46f), TextAlignmentOptions.Left);
             Ui.Fixed(ro.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(segX + 3f * segW + 36f, -14f), new Vector2(680f, 34f));
+                new Vector2(valueX + 3f * segW + 40f, -24f), new Vector2(900f, 34f));
+
+            var diffRule = Ui.Solid("DiffRule", loadoutRoot, Theme.WithAlpha(paper, 0.10f));
+            diffRule.raycastTarget = false;
+            Ui.Fixed(diffRule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(0f, -84f), new Vector2(width, 1f));
 
             // ---- 起手 ----
-            RowLabel(loadoutRoot, "起 手", 84f, soft);
+            RowLabel(loadoutRoot, "起 手", 117f, soft);
             string starterText = wantEndless ? "新 春" : DeckRules.StarterName(starter);
-            BuildValueRow("StarterRow", 72f, starterText, canEdit && !wantEndless, OpenStarterPicker,
+            BuildValueRow("StarterRow", 92f, starterText, canEdit && !wantEndless, OpenStarterPicker,
                 Theme.WithAlpha(paper, 0.50f));
 
             // ---- 禁选 ----
-            RowLabel(loadoutRoot, "禁 选", 152f, soft);
+            RowLabel(loadoutRoot, "禁 选", 209f, soft);
             string banText = ban <= 0 ? "不 禁" : Series.DisplayName((CardSeries)ban);
             Color banColor = ban <= 0 ? Theme.WithAlpha(paper, 0.36f) : Theme.SeriesColor((CardSeries)ban);
-            BuildValueRow("BanRow", 140f, banText, canEdit, OpenBanPicker, banColor);
+            BuildValueRow("BanRow", 184f, banText, canEdit, OpenBanPicker, banColor);
         }
 
         private static void RowLabel(Transform parent, string text, float y, Color color)
@@ -292,29 +447,29 @@ namespace Slime.Game
                 new Vector2(0f, -y), new Vector2(104f, 34f));
         }
 
-        private void BuildValueRow(string name, float y, string text, bool canEdit,
+        private void BuildValueRow(string name, float top, string text, bool canEdit,
             System.Action onClick, Color swatchColor)
         {
             Color paper = Theme.Paper;
             var row = Ui.Node(name, loadoutRoot);
             Ui.Fixed(row, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(120f, -y), new Vector2(1120f, 60f));
+                new Vector2(0f, -top), new Vector2(HollowUi.PickerWidth, 84f));
 
             var bar = Ui.Solid("Swatch", row, canEdit ? swatchColor : Theme.WithAlpha(swatchColor, 0.45f));
             bar.raycastTarget = false;
             Ui.Fixed(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(2f, 0f), new Vector2(5f, 28f));
+                new Vector2(142f, 0f), new Vector2(5f, 28f));
 
             var label = Ui.Label("Value", row, text, Theme.H4,
                 Theme.WithAlpha(paper, canEdit ? 0.92f : 0.48f), TextAlignmentOptions.Left);
             label.characterSpacing = 2f;
             Ui.Fixed(label.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(28f, 0f), new Vector2(960f, 40f));
+                new Vector2(168f, 0f), new Vector2(1300f, 40f));
 
-            var line = Ui.Solid("Rule", row, Theme.WithAlpha(paper, canEdit ? 0.16f : 0.08f));
+            var line = Ui.Solid("Rule", row, Theme.WithAlpha(paper, canEdit ? 0.14f : 0.08f));
             line.raycastTarget = false;
             Ui.Fixed(line.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
-                Vector2.zero, new Vector2(1120f, 1f));
+                Vector2.zero, new Vector2(HollowUi.PickerWidth, 1f));
 
             if (!canEdit)
             {
@@ -324,87 +479,31 @@ namespace Slime.Game
             var arrow = Ui.Label("Arrow", row, "→", Theme.H4,
                 Theme.WithAlpha(paper, 0.38f), TextAlignmentOptions.Right);
             Ui.Fixed(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(-4f, 0f), new Vector2(40f, 36f));
+                new Vector2(-8f, 0f), new Vector2(44f, 40f));
 
             HollowUi.RowHit(row, () => onClick?.Invoke(), onHover: on =>
             {
                 label.color = Theme.WithAlpha(paper, on ? 1f : 0.92f);
                 arrow.color = Theme.WithAlpha(paper, on ? 0.85f : 0.38f);
-                line.color = Theme.WithAlpha(paper, on ? 0.36f : 0.16f);
+                line.color = Theme.WithAlpha(paper, on ? 0.30f : 0.14f);
             });
         }
 
-        // ---------------------------------------------------------------- 右侧行动
-
-        private void BuildContinueActions()
+        private static string DifficultyReadout(int value)
         {
-            const float left = 442f;
-
-            var eyebrow = Ui.Label("Eyebrow", Root, "这 一 局 还 在 等 你", Theme.Caption, Theme.TextDim,
-                TextAlignmentOptions.Left);
-            eyebrow.characterSpacing = 4f;
-            Ui.Fixed(eyebrow.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(left, 150f), new Vector2(420f, 34f));
-
-            var cont = Ui.PrimaryButton("Continue", Root, "继 续 冒 险", Theme.H3, Continue);
-            Ui.Fixed(cont.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(left, 36f), new Vector2(430f, 100f));
-
-            var restart = Ui.GhostButton("Restart", Root, "重 开 一 局", Theme.H3, ConfirmRestart);
-            Ui.Fixed(restart.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(left, -104f), new Vector2(430f, 78f));
-
-            var home = Ui.LinkButton("Home", Root, "返 回", Theme.Body, Back);
-            Ui.Fixed(home.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(left + 120f, -214f), new Vector2(180f, 52f));
-        }
-
-        private void BuildConfigActions()
-        {
-            const float left = 442f;
-
-            if (hasRun)
+            switch (DeckRules.ClampDifficulty(value))
             {
-                var warnMark = Ui.Solid("WarnMark", Root, Theme.Seal);
-                warnMark.raycastTarget = false;
-                Ui.Fixed(warnMark.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(left, 122f), new Vector2(5f, 44f));
-
-                var warn = Ui.Label("Warn", Root, "开 始 新 局 将 放 弃 当 前 进 度",
-                    Theme.H4, Theme.Danger, TextAlignmentOptions.Left);
-                Ui.Fixed(warn.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(left + 24f, 122f), new Vector2(560f, 44f));
-
-                var start = Ui.PrimaryButton("Start", Root, "开 始 新 冒 险", Theme.H3, StartFresh);
-                Ui.Fixed(start.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(left, 8f), new Vector2(460f, 100f));
-
-                var home = Ui.LinkButton("Home", Root, "返 回", Theme.Body, Back);
-                Ui.Fixed(home.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(left + 140f, -122f), new Vector2(180f, 52f));
-                return;
+                case DeckRules.DifficultyEasy:
+                    return "金币×0.80 · 奖励2选1 · 精英15%";
+                case DeckRules.DifficultyHard:
+                    return "金币×1.30 · 奖励4选1 · 精英45%";
+                default:
+                    return "金币×1.00 · 奖励3选1 · 精英30%";
             }
-
-            var eyebrow = Ui.Label("Eyebrow", Root,
-                wantEndless ? "无 限 年 · 新 的 一 局" : "冒 险 · 新 的 一 局", Theme.Caption,
-                Theme.TextDim, TextAlignmentOptions.Left);
-            eyebrow.characterSpacing = 4f;
-            Ui.Fixed(eyebrow.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(left, 118f), new Vector2(460f, 34f));
-
-            var startNew = Ui.PrimaryButton("Start", Root, wantEndless ? "开 始 无 限 年" : "开 始 冒 险",
-                Theme.H3, StartFresh);
-            Ui.Fixed(startNew.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(left, 30f), new Vector2(460f, 100f));
-
-            var homeNew = Ui.LinkButton("Home", Root, "返 回", Theme.Body, Back);
-            Ui.Fixed(homeNew.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(left + 140f, -92f), new Vector2(180f, 52f));
         }
 
         private void Continue()
         {
-            App.Audio.PlaySfx("ui_click");
             App.Replace(new ChapterScreen());
         }
 
