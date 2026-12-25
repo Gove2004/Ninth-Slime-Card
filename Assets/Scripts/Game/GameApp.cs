@@ -49,6 +49,8 @@ namespace Slime.Game
             get { return stack.Count > 0 ? stack[stack.Count - 1] : null; }
         }
 
+        public int Depth { get { return stack.Count; } }
+
         private void Awake()
         {
             if (I != null && I != this)

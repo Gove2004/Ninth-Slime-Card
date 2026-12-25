@@ -1,281 +1,252 @@
-using System;
-using UnityEngine;
-using UnityEngine.UI;
+using System.Collections.Generic;
+using Slime.Core;
 using TMPro;
+using UnityEngine;
 
 namespace Slime.Game
 {
     /// <summary>
-    /// 设置屏：音量、外观、账号信息、存档管理。
-    /// 左侧竖排标题压暗，右侧两栏：左栏是两条带大号读数的音量轨，右栏是账号 / 外观 / 存档。
+    /// 设置：单列纵向列表，无两栏、无滑块、无面板。主列表 5 行（55.1% 起），
+    /// 子页复用同一行模板；数值直接写在行文本里，左右键或点击循环调整。
     /// </summary>
     public sealed class SettingsScreen : Screen
     {
+        private enum Page
+        {
+            Main,
+            Volume,
+            Appearance,
+            Account,
+            Save,
+            ConfirmReset,
+        }
+
+        private Page page = Page.Main;
+        private int mainIndex;
+        private HollowMenu menu;
+        private CanvasGroup rowsGroup;
+        private bool transitioning;
+
         protected override void Build()
         {
-            // 两栏都要压在暗部：右栏若落在没压暗的城堡亮面上，正文与按钮都会发灰
-            var scrim = Ui.Panel("ScrimLeft", Root, SpriteForge.ScrimH(64, 64, new Color(0f, 0f, 0f, 1f), 0.86f, 0.94f), Color.white);
-            scrim.raycastTarget = false;
-            Ui.Fixed(scrim.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(0f, 0f), new Vector2(1920f, 1080f));
+            var veil = Ui.Solid("Veil", Root, Theme.WithAlpha(Theme.BgDeep, 0f), true);
+            Ui.Stretch(veil.rectTransform, 0f, 0f, 0f, 0f);
+            Tween.FadeIn(veil, 0.20f, 0f, 0f, 0.86f);
 
-            var title = Ui.Label("Title", Root, Ui.Vert("设置"), 60, Theme.Paper, TextAlignmentOptions.Top);
-            title.lineSpacing = -14f;
-            Ui.Fixed(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(96f, -112f), new Vector2(84f, 200f));
+            var bindings = new List<ScreenLayoutBinder.Binding>();
 
-            var bar = Ui.Solid("TitleBar", Root, Theme.Accent);
-            bar.raycastTarget = false;
-            Ui.Fixed(bar.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(174f, -128f), new Vector2(5f, 104f));
+            var title = Ui.Label("Title", Root, "设置", 72, Theme.Paper, TextAlignmentOptions.Center);
+            title.characterSpacing = 6f;
+            var titleGroup = HollowUi.Group(title.rectTransform, 0f);
+            Ui.Fixed(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -344f), new Vector2(768f, 90f));
+            HollowUi.FadeGroup(titleGroup, 0f, 1f, 0.30f);
+            bindings.Add(HollowUi.Top(title.rectTransform, 344f, 90f, 0f, true, 0f, false, title, 72));
 
-            var back = Ui.LinkButton("Back", Root, "返 回", Theme.Body, () => App.Pop());
-            Ui.Fixed(back.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-72f, -58f), new Vector2(160f, 56f));
+            menu = new HollowMenu(Root, "Rows", 55f, 26f, 22);
+            menu.SelectedSpacing = 2f;
+            menu.NormalAlpha = 0.65f;
+            menu.SelectedAlpha = 1f;
+            menu.Wrap = false;
+            Ui.Fixed(menu.Root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -595f), new Vector2(768f, 246f));
+            rowsGroup = HollowUi.Group(menu.Root, 1f);
+            bindings.Add(HollowUi.Top(menu.Root, 595f, 246f));
 
-            var body = Ui.Node("Body", Root);
-            Ui.Stretch(body, 212f, 72f, 72f, 76f);
+            var version = Ui.Label("CornerRight", Root, "v7.0.0", 16,
+                Theme.WithAlpha(Theme.Paper, 0.40f), TextAlignmentOptions.Right);
+            Ui.Fixed(version.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
+                new Vector2(-64f, 18f), new Vector2(240f, 20f));
+            bindings.Add(HollowUi.Bottom(version.rectTransform, 18f, 20f, 240f, false, 64f, version, 16));
 
-            BuildAudio(body);
-            BuildSide(body);
+            BuildRows();
+            HollowUi.Bind(Root, bindings);
         }
 
-        // ---------------------------------------------------------------- 左栏：音频
-
-        private void BuildAudio(RectTransform body)
+        public override void SetVisible(bool visible)
         {
-            SectionHead(body, "音 频", 4f, -6f, 900f);
-
-            BuildSlider(body, "音 乐 音 量", 0f, -74f, App.Audio.MusicVolume, v =>
+            base.SetVisible(visible);
+            if (visible)
             {
-                App.Audio.SetMusicVolume(v);
-                App.Audio.PlaySfx("ui_click");
-                App.PersistMeta();
-            });
+                transitioning = false;
+            }
+        }
 
-            BuildSlider(body, "音 效 音 量", 0f, -222f, App.Audio.SfxVolume, v =>
+        private void BuildRows()
+        {
+            menu.Clear();
+            menu.OnAdjust = null;
+
+            switch (page)
             {
-                App.Audio.SetSfxVolume(v);
-                App.Audio.PlaySfx("ui_click");
-                App.PersistMeta();
-            });
+                case Page.Main:
+                    menu.Add("音量", () => Enter(Page.Volume));
+                    menu.Add("外观", () => Enter(Page.Appearance));
+                    menu.Add("账号", () => Enter(Page.Account));
+                    menu.Add("存档", () => Enter(Page.Save));
+                    menu.Add("返回", Close);
+                    break;
+
+                case Page.Volume:
+                    menu.Add(VolumeLine("音乐音量", App.Audio.MusicVolume), () => Adjust(1));
+                    menu.Add(VolumeLine("音效音量", App.Audio.SfxVolume), () => Adjust(1));
+                    menu.Add("返回", Back);
+                    menu.OnAdjust = Adjust;
+                    break;
+
+                case Page.Appearance:
+                    menu.Add("节日装饰  " + Festival.PrefName(App.Meta.FestivalPref), () => Adjust(1));
+                    menu.Add("返回", Back);
+                    menu.OnAdjust = Adjust;
+                    break;
+
+                case Page.Account:
+                    menu.Add(string.IsNullOrEmpty(App.Tap.Nickname) ? "未登录" : App.Tap.Nickname, null);
+                    menu.Add(App.Tap.IsLoggedIn ? "√ TapTap 已连接" : "本地调试 · 未连接 TapTap", null);
+                    menu.Add("返回", Back);
+                    break;
+
+                case Page.Save:
+                    menu.Add("清除本地存档", () => Enter(Page.ConfirmReset));
+                    menu.Add("返回", Back);
+                    break;
+
+                case Page.ConfirmReset:
+                    menu.Add("确认清除全部本地存档？", null);
+                    menu.Add("确认清除", DoReset);
+                    menu.Add("取消", Back);
+                    break;
+            }
+
+            rowsGroup.alpha = 0f;
+            HollowUi.FadeGroup(rowsGroup, 0f, 1f, 0.15f);
+            int select = page == Page.Main ? mainIndex : (page == Page.ConfirmReset ? 2 : 0);
+            menu.Select(select, false);
         }
 
-        /// <summary>节标题：字距拉开的暗色小字 + 右侧一条通栏细线。</summary>
-        private static void SectionHead(RectTransform parent, string title, float x, float y, float width)
+        private static string VolumeLine(string caption, float value)
         {
-            var label = Ui.Label("Head", parent, title, Theme.Caption, Theme.TextDim, TextAlignmentOptions.Left);
-            label.characterSpacing = 5f;
-            Ui.Fixed(label.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(x, y), new Vector2(300f, 32f));
-
-            var line = Ui.Solid("HeadLine", parent, Theme.WithAlpha(Theme.Paper, 0.12f));
-            line.raycastTarget = false;
-            Ui.Fixed(line.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(x, y - 42f), new Vector2(width, 1f));
+            return caption + "  " + Mathf.RoundToInt(value * 100f) + "%";
         }
 
-        /// <summary>一行音量：上方标签与 64 号读数，下方细轨 + 纸白方钮。</summary>
-        private void BuildSlider(RectTransform parent, string caption, float x, float top, float value, Action<float> onChanged)
+        private void Enter(Page next)
         {
-            var row = Ui.Node("Row", parent);
-            Ui.Fixed(row, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(x, top), new Vector2(960f, 132f));
-
-            var label = Ui.Label("Caption", row, caption, Theme.H4, Theme.Paper, TextAlignmentOptions.Left);
-            label.characterSpacing = 3f;
-            Ui.Fixed(label.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(4f, -4f), new Vector2(520f, 38f));
-
-            var valueLabel = Ui.Label("Value", row, Mathf.RoundToInt(value * 100f) + "%", 64, Theme.Accent,
-                TextAlignmentOptions.Right);
-            valueLabel.fontStyle = FontStyles.Bold;
-            Ui.Fixed(valueLabel.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(0f, -18f), new Vector2(240f, 82f));
-
-            // 轨道：高 10 的暗槽，右端让开读数
-            var track = Ui.Rounded("Track", row, 5, Theme.PanelSunken, Theme.BorderSoft, 1, true);
-            var trackRt = track.rectTransform;
-            trackRt.anchorMin = new Vector2(0f, 0f);
-            trackRt.anchorMax = new Vector2(0f, 0f);
-            trackRt.pivot = new Vector2(0f, 0.5f);
-            trackRt.anchoredPosition = new Vector2(4f, 28f);
-            trackRt.sizeDelta = new Vector2(680f, 10f);
-
-            var fillArea = Ui.Node("FillArea", track.transform);
-            Ui.Stretch(fillArea, 0f, 0f, 0f, 0f);
-
-            var fill = Ui.Solid("Fill", fillArea, Theme.Accent);
-            fill.rectTransform.anchorMin = Vector2.zero;
-            fill.rectTransform.anchorMax = Vector2.one;
-            fill.rectTransform.offsetMin = Vector2.zero;
-            fill.rectTransform.offsetMax = Vector2.zero;
-
-            var handleArea = Ui.Node("HandleArea", track.transform);
-            Ui.Stretch(handleArea, 0f, -14f, 0f, -14f);
-
-            var handle = Ui.Ticket("Handle", handleArea, 4, Theme.Paper, Theme.WithAlpha(Theme.Ink, 0.25f), 1);
-            var handleRt = handle.rectTransform;
-            handleRt.anchorMin = new Vector2(0f, 0.5f);
-            handleRt.anchorMax = new Vector2(0f, 0.5f);
-            handleRt.pivot = new Vector2(0.5f, 0.5f);
-            handleRt.sizeDelta = new Vector2(24f, 24f);
-
-            var slider = track.gameObject.AddComponent<Slider>();
-            slider.direction = Slider.Direction.LeftToRight;
-            slider.fillRect = fill.rectTransform;
-            slider.handleRect = handleRt;
-            slider.targetGraphic = handle;
-            slider.minValue = 0f;
-            slider.maxValue = 1f;
-            slider.wholeNumbers = false;
-
-            slider.onValueChanged.AddListener(v =>
+            if (page == Page.Main)
             {
-                valueLabel.text = Mathf.RoundToInt(v * 100f) + "%";
-                onChanged(v);
-            });
+                mainIndex = menu.Index;
+            }
 
-            slider.value = value;
-            valueLabel.text = Mathf.RoundToInt(value * 100f) + "%";
+            page = next;
+            BuildRows();
         }
 
-        // ---------------------------------------------------------------- 右栏：账号 / 外观 / 存档
-
-        private void BuildSide(RectTransform body)
+        private void Back()
         {
-            const float x = 1090f;
-            const float w = 540f;
-
-            SectionHeadAt(body, "账 号", x, -6f, w);
-            BuildAccount(body, x);
-
-            SectionHeadAt(body, "外 观", x, -190f, w);
-            BuildFestival(body, x, -240f, w);
-
-            SectionHeadAt(body, "存 档", x, -326f, w);
-            var reset = Ui.TextButton("Reset", body, "清 除 本 地 存 档", Theme.Body,
-                Theme.WithAlpha(Theme.Darken(Theme.Danger, 0.55f), 0.92f), Theme.Paper, ConfirmReset);
-            Ui.Fixed(reset.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(x, -382f), new Vector2(300f, 62f));
-        }
-
-        private static void SectionHeadAt(RectTransform parent, string title, float x, float y, float width)
-        {
-            var label = Ui.Label("Head", parent, title, Theme.Caption, Theme.TextDim, TextAlignmentOptions.Left);
-            label.characterSpacing = 5f;
-            Ui.Fixed(label.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(x, y), new Vector2(300f, 32f));
-
-            var line = Ui.Solid("HeadLine", parent, Theme.WithAlpha(Theme.Paper, 0.12f));
-            line.raycastTarget = false;
-            Ui.Fixed(line.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(x, y - 42f), new Vector2(width, 1f));
-        }
-
-        private void BuildAccount(RectTransform body, float x)
-        {
-            bool logged = App.Tap.IsLoggedIn;
-
-            var nick = Ui.Label("Nick", body,
-                string.IsNullOrEmpty(App.Tap.Nickname) ? "未 登 录" : App.Tap.Nickname,
-                Theme.H2 - 4, logged ? Theme.Paper : Theme.TextDim, TextAlignmentOptions.Left);
-            nick.characterSpacing = 2f;
-            Ui.Fixed(nick.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(x, -58f), new Vector2(520f, 56f));
-
-            var state = Ui.Label("State", body,
-                logged ? "√ TapTap 已连接" : "本地调试 · 未连接 TapTap",
-                Theme.Body, logged ? Theme.Accent : Theme.TextFaint, TextAlignmentOptions.Left);
-            Ui.Fixed(state.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(x + 2f, -120f), new Vector2(520f, 36f));
-        }
-
-        /// <summary>新春装饰偏好：跟随日期 / 常开 / 关闭，点按钮循环切换。</summary>
-        private void BuildFestival(RectTransform body, float x, float y, float w)
-        {
-            var caption = Ui.Label("Cap", body, "节 日 装 饰", Theme.Body, Theme.TextDim, TextAlignmentOptions.Left);
-            Ui.Fixed(caption.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(x + 2f, y - 8f), new Vector2(200f, 40f));
-
-            var meta = App.Meta;
-            Button btn = null;
-            btn = Ui.GhostButton("FestBtn", body, Festival.PrefName(meta.FestivalPref), Theme.Body, () =>
+            if (page == Page.Main)
             {
-                meta.FestivalPref = (meta.FestivalPref + 1) % 3;
-                App.Audio.PlaySfx("ui_click");
-                App.PersistMeta();
-                // 只改文字不重建节点：Destroy 当帧不生效，同帧重建会新旧按钮叠在一起
-                var label = btn.GetComponentInChildren<TMPro.TMP_Text>();
-                if (label != null)
+                Close();
+                return;
+            }
+
+            page = page == Page.ConfirmReset ? Page.Save : Page.Main;
+            BuildRows();
+        }
+
+        private void Adjust(int dir)
+        {
+            if (page == Page.Volume)
+            {
+                if (menu.Index == 0)
                 {
-                    label.text = Festival.PrefName(meta.FestivalPref);
+                    App.Audio.SetMusicVolume(StepVolume(App.Audio.MusicVolume, dir));
+                    App.PersistMeta();
+                    menu.SetLabel(0, VolumeLine("音乐音量", App.Audio.MusicVolume));
                 }
-            });
-            Ui.Fixed(btn.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(x + w - 344f, y), new Vector2(344f, 56f));
+                else if (menu.Index == 1)
+                {
+                    App.Audio.SetSfxVolume(StepVolume(App.Audio.SfxVolume, dir));
+                    App.Audio.PlaySfx("ui_click");
+                    App.PersistMeta();
+                    menu.SetLabel(1, VolumeLine("音效音量", App.Audio.SfxVolume));
+                }
+            }
+            else if (page == Page.Appearance && menu.Index == 0)
+            {
+                var meta = App.Meta;
+                meta.FestivalPref = (meta.FestivalPref + dir + 3) % 3;
+                App.PersistMeta();
+                menu.SetLabel(0, "节日装饰  " + Festival.PrefName(meta.FestivalPref));
+            }
         }
 
-        private void ConfirmReset()
+        private static float StepVolume(float current, int dir)
         {
-            App.Audio.PlaySfx("ui_click");
+            int step = Mathf.RoundToInt(current * 10f);
+            step = (step + dir + 11) % 11;
+            return step / 10f;
+        }
 
-            var overlay = Ui.Solid("ResetOverlay", Root, new Color(0.02f, 0.03f, 0.04f, 0.86f), true);
-            overlay.rectTransform.SetAsLastSibling();
+        private void DoReset()
+        {
+            SaveService.DeleteFile();
+            var meta = App.Director.Meta;
+            meta.Trophy = 0;
+            meta.BestChapter = 1;
+            meta.RunsPlayed = 0;
+            meta.RunsCleared = 0;
+            meta.Wins = 0;
+            meta.Losses = 0;
+            meta.DiscoveredCards.Clear();
+            meta.Unlocked.Clear();
+            meta.Counters.Clear();
+            meta.Flags.Clear();
+            meta.ClearRun();
+            App.Director.StartNewRun();
+            App.PersistMeta();
+            App.Toast("存档已清除");
+            page = Page.Main;
+            mainIndex = 0;
+            BuildRows();
+        }
 
-            var dialog = Ui.Ticket("Dialog", overlay.transform, 18,
-                Theme.WithAlpha(Theme.PanelRaised, 0.99f), Theme.WithAlpha(Theme.Paper, 0.2f), 1, true);
-            Ui.Fixed(dialog.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(680f, 360f));
-            Tween.PopIn(dialog.rectTransform, 0f, 0.9f);
-
-            var mark = Ui.Solid("Mark", dialog.transform, Theme.Seal);
-            mark.raycastTarget = false;
-            Ui.Fixed(mark.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(48f, -42f), new Vector2(64f, 5f));
-
-            var title = Ui.Label("Title", dialog.transform, "清 除 全 部 本 地 存 档 ？", Theme.H2, Theme.Paper,
-                TextAlignmentOptions.Left);
-            title.characterSpacing = 2f;
-            Ui.Fixed(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(46f, -64f), new Vector2(580f, 56f));
-
-            var text = Ui.Label("Text", dialog.transform, "奖杯、图鉴与成就记录都会丢失，且无法恢复。",
-                Theme.Body, Theme.TextDim, TextAlignmentOptions.TopLeft);
-            text.textWrappingMode = TextWrappingModes.Normal;
-            Ui.Fixed(text.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(48f, -138f), new Vector2(584f, 70f));
-
-            var yes = Ui.TextButton("Yes", dialog.transform, "确 认 清 除", Theme.Body, Theme.Seal, Theme.Paper, () =>
+        private void Close()
+        {
+            if (transitioning)
             {
-                SaveService.DeleteFile();
-                var meta = App.Director.Meta;
-                meta.Trophy = 0;
-                meta.BestChapter = 1;
-                meta.RunsPlayed = 0;
-                meta.RunsCleared = 0;
-                meta.Wins = 0;
-                meta.Losses = 0;
-                meta.DiscoveredCards.Clear();
-                meta.Unlocked.Clear();
-                meta.Counters.Clear();
-                meta.Flags.Clear();
-                meta.ClearRun();
-                App.Director.StartNewRun();
-                App.PersistMeta();
-                UnityEngine.Object.Destroy(overlay.gameObject);
-                App.Toast("存档已清除");
-                App.Replace(new SettingsScreen());
-            });
-            Ui.Fixed(yes.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-48f, 40f), new Vector2(240f, 68f));
+                return;
+            }
 
-            var no = Ui.GhostButton("No", dialog.transform, "取 消", Theme.Body, () =>
+            transitioning = true;
+            App.Fade(0f, 1f, 0.15f, () =>
+            {
+                if (App.Depth > 1)
+                {
+                    App.Pop();
+                }
+                else
+                {
+                    App.Replace(new HomeScreen());
+                }
+
+                App.Fade(1f, 0f, 0.20f, null);
+            });
+        }
+
+        public override void Tick(float deltaTime)
+        {
+            if (transitioning || menu == null)
+            {
+                return;
+            }
+
+            if (HollowInput.BackPressed)
             {
                 App.Audio.PlaySfx("ui_back");
-                UnityEngine.Object.Destroy(overlay.gameObject);
-            });
-            Ui.Fixed(no.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-308f, 40f), new Vector2(180f, 68f));
+                Back();
+                return;
+            }
+
+            menu.Tick();
         }
     }
 }

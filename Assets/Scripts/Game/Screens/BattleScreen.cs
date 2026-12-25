@@ -88,62 +88,53 @@ namespace Slime.Game
 
         private Screen backTo;
 
-        // 敌方
+        // 敌方（右上角 HUD 文本列，无容器）
         private Image enemyPortrait;
-        private Image enemyHpFill;
-        private Image enemyHpBack;
+        private Image enemyHpLineFill;
         private TextMeshProUGUI enemyHpText;
         private TextMeshProUGUI enemyNameLabel;
         private TextMeshProUGUI intentLabel;
-        private RectTransform enemyStatusRow;
+        private TextMeshProUGUI enemyStatusText;
         private CanvasGroup enemyStatusFade;
         private CanvasGroup playerBuffsFade;
         private Image enemyHitFlash;
 
-        // 玩家
+        // 玩家（左上角 HUD 文本列，无容器）
         private Image playerPortrait;
-        private Image playerHpFill;
+        private Image playerHpLineFill;
         private TextMeshProUGUI playerHpText;
-        private RectTransform playerBuffs;
-
-        // 召唤槽（玩家侧 HUD）：字形徽章 + 生命条 + 攻击数字，离场/替换 0.12 秒淡出
-        private RectTransform summonRoot;
+        private TextMeshProUGUI energyText;
+        private Image energyLineFill;
+        private TextMeshProUGUI playerBuffsText;
+        private TextMeshProUGUI summonText;
         private CanvasGroup summonFade;
-        private Image summonBadge;
-        private Image summonArt;
-        private TextMeshProUGUI summonGlyph;
-        private TextMeshProUGUI summonAtkLabel;
-        private Image summonHpFill;
         private SummonUnit shownSummon;
-        private SummonUnit pendingSummon;
-        private bool summonFadingOut;
         private float summonAlpha;
 
-        // 中间
-        private RectTransform manaRow;
+        // 中间：回合/牌堆/战报
         private TextMeshProUGUI turnLabel;
         private TextMeshProUGUI drawPileCount;
         private TextMeshProUGUI discardPileCount;
         private TextMeshProUGUI banner;
         private float bannerUntil;
 
-        // 顶部赛程牌
-        private RectTransform stageChip;
-        private Image stageChipFill;
+        // 顶部赛程
         private TextMeshProUGUI stageLabel;
-        private readonly List<Image> stagePips = new List<Image>();
 
         private RectTransform handRoot;
         private Button endTurnButton;
-        private Image endTurnImage;
+        private Image endTurnLine;
         private TextMeshProUGUI endTurnLabel;
         private TextMeshProUGUI emptyHint;
+
+        // 暂停层
+        private PauseMenuOverlay pauseMenu;
 
         // 拖动
         private RectTransform dragLayer;
         private RectTransform dropZone;
-        private Image dropZoneFill;
-        private Image dropZoneBorderImage;
+        private CanvasGroup dropZoneGroup;
+        private Image dropZoneLine;
         private TextMeshProUGUI dropZoneLabel;
         private RectTransform targetRing;
         private Image targetRingImage;
@@ -222,7 +213,6 @@ namespace Slime.Game
         protected override void Build()
         {
             BuildArena();
-            BuildTable();
             BuildEnemy();
             BuildTopBar();
             BuildPlayer();
@@ -237,16 +227,18 @@ namespace Slime.Game
             {
                 lesson.Attach(Root);
                 // 教程不显示章节赛程与滚动战报：它们和 Gove 的台词抢同一块注意力。
-                stageChip.gameObject.SetActive(false);
+                stageLabel.gameObject.SetActive(false);
                 banner.gameObject.SetActive(false);
                 // 出牌区常驻：Gove 第一句就指着这块牌桌，平时藏起来玩家找不到落点。
                 dropZone.gameObject.SetActive(true);
             }
 
-            // 开场玩法提示不再弹：出牌区常驻「拖 到 此 处 打 出」，教学已经够用，
-            // 每场都弹一次 toast 反而打断节奏。
+            // 暂停层盖在一切之上；教程不提供暂停，避免和教学步骤抢控制权。
+            if (lesson == null)
+            {
+                pauseMenu = new PauseMenuOverlay(Root, OnPauseSettings, OnPauseHome, OnPauseSurrender);
+            }
 
-            // Boss 登场先吼一声，宣告「这一场不一样」
             if (session.IsBoss)
             {
                 GameApp.I.Audio.PlaySfx("boss_roar");
@@ -283,7 +275,7 @@ namespace Slime.Game
 
         #endregion
 
-        #region 敌方（右）
+        #region 敌方（右上 HUD 文本列）
 
         private void BuildEnemy()
         {
@@ -299,45 +291,49 @@ namespace Slime.Game
                 new Vector2(StageX, PortraitY - 4f), new Vector2(330f, 330f));
 
             enemyPortrait = Ui.Panel("EnemyPortrait", Root, null, Color.white);
-            // 先按 EnemyDef.Sprite 找这只怪自己的立绘；没有就回退到按种子生成的史莱姆，
-            // 至少确保 30 只怪在视觉上彼此不同。绝不共用一张通用敌人图。
             Sprite art = ArtLib.Monster(info.Sprite);
             enemyPortrait.sprite = art != null
                 ? art
                 : SpriteForge.Slime(320, accent, Theme.BgDeep, info.Seed, true, SlimeFace.Fierce);
             enemyPortrait.preserveAspect = true;
-            // 真美术保持原色；程序化立绘本身已经按谱系上色，不再二次染色
             enemyPortrait.color = Color.white;
             Ui.Fixed(enemyPortrait.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(StageX, PortraitY), new Vector2(PortraitSize, PortraitSize));
             enemyBaseScale = enemyPortrait.rectTransform.localScale;
             enemyBasePos = enemyPortrait.rectTransform.anchoredPosition;
 
-            enemyNameLabel = Ui.Label("EnemyName", Root, info.Name, Theme.H2, Theme.Text, TextAlignmentOptions.Center);
-            Ui.Fixed(enemyNameLabel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(StageX, NameY), new Vector2(460f, 40f));
+            // 右上：名字 / 意图 / 生命文本 / 1px 生命线 / 状态文本，纯纵向无容器
+            enemyNameLabel = Ui.Label("EnemyName", Root, info.Name, 18,
+                Theme.WithAlpha(Theme.Paper, 0.90f), TextAlignmentOptions.Right);
+            Ui.Fixed(enemyNameLabel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-64f, -56f), new Vector2(420f, 24f));
 
-            // 敌方意图：显示在头顶，召唤物在场时攻击数值后追加目标字形
-            intentLabel = Ui.Label("EnemyIntent", Root, string.Empty, Theme.H4, Theme.Danger,
-                TextAlignmentOptions.Center);
-            Ui.Fixed(intentLabel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(StageX, PortraitY + PortraitSize * 0.5f + 42f), new Vector2(560f, 44f));
+            intentLabel = Ui.Label("EnemyIntent", Root, string.Empty, 16, Theme.Danger,
+                TextAlignmentOptions.Right);
+            Ui.Fixed(intentLabel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-64f, -84f), new Vector2(420f, 20f));
 
-            enemyHpBack = Ui.Ticket("EnemyHpBar", Root, 8, Theme.PanelSunken, Theme.WithAlpha(Theme.Danger, 0.45f), 1);
-            Ui.Fixed(enemyHpBack.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(StageX, HpY), new Vector2(HpBarW, 30f));
+            enemyHpText = Ui.Label("EnemyHpText", Root, string.Empty, 16,
+                Theme.WithAlpha(Theme.Paper, 0.70f), TextAlignmentOptions.Right);
+            Ui.Fixed(enemyHpText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-64f, -108f), new Vector2(420f, 20f));
 
-            enemyHpFill = Ui.Panel("EnemyHpFill", enemyHpBack.transform, SpriteForge.Bar(64, 28, 10, Theme.Hp), Color.white);
-            enemyHpFill.type = Image.Type.Sliced;
-            Ui.Fixed(enemyHpFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(4f, 0f), new Vector2(HpBarW - 8f, 22f));
+            var hpLine = Ui.Solid("EnemyHpLine", Root, Theme.WithAlpha(Theme.Paper, 0.25f));
+            hpLine.raycastTarget = false;
+            Ui.Fixed(hpLine.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-64f, -132f), new Vector2(420f, 1f));
 
-            enemyHpText = Ui.Label("EnemyHpText", enemyHpBack.transform, string.Empty, Theme.Body, Theme.Text, TextAlignmentOptions.Center);
-            Ui.Stretch(enemyHpText.rectTransform, 0f, 0f, 0f, 1f);
+            enemyHpLineFill = Ui.Solid("EnemyHpFill", hpLine.transform, Theme.Hp);
+            enemyHpLineFill.raycastTarget = false;
+            Ui.Fixed(enemyHpLineFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                Vector2.zero, new Vector2(420f, 1f));
 
-            enemyStatusRow = Ui.Node("EnemyStatus", Root);
-            enemyStatusFade = enemyStatusRow.gameObject.AddComponent<CanvasGroup>();
-            Ui.Fixed(enemyStatusRow, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(StageX, StatusY), new Vector2(HpBarW + 80f, 34f));
+            enemyStatusText = Ui.Label("EnemyStatus", Root, string.Empty, 16,
+                Theme.WithAlpha(Theme.Paper, 0.85f), TextAlignmentOptions.TopRight);
+            enemyStatusText.textWrappingMode = TextWrappingModes.Normal;
+            Ui.Fixed(enemyStatusText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-64f, -140f), new Vector2(420f, 44f));
+            enemyStatusFade = HollowUi.Group(enemyStatusText.rectTransform, 1f);
         }
 
         private void RefreshEnemy()
@@ -345,19 +341,12 @@ namespace Slime.Game
             var e = session.Enemy;
             float pct = e.HealthPercent;
 
-            var fillRt = enemyHpFill.rectTransform;
-            Ui.Fixed(fillRt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(4f, 0f),
-                new Vector2(Mathf.Max(0f, (HpBarW - 8f) * pct), 22f));
+            Ui.Fixed(enemyHpLineFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                Vector2.zero, new Vector2(Mathf.Max(0f, 420f * pct), 1f));
+            enemyHpLineFill.color = Color.Lerp(Theme.Danger, Theme.Hp, pct);
 
-            // 血量越低越红，越高越接近正常的血条色
-            Color hpColor = Color.Lerp(Theme.Danger, Theme.Hp, pct);
-            enemyHpFill.sprite = SpriteForge.Bar(64, 28, 10, hpColor);
-            enemyHpFill.type = Image.Type.Sliced;
-            enemyHpFill.color = Color.white;
-
-            enemyHpText.text = e.Hp + " / " + e.HpMax;
-
-            RebuildStatus(enemyStatusRow, e, true);
+            enemyHpText.text = "生命 " + e.Hp + " / " + e.HpMax;
+            RebuildStatus(e);
             RefreshIntent();
         }
 
@@ -380,7 +369,7 @@ namespace Slime.Game
                 return;
             }
 
-            string text = intent.Describe(session.Enemy);
+            string text = "意图 " + intent.Describe(session.Enemy);
             if (session.Summon != null && session.Summon.Def != null && intent.Kind == IntentKind.Attack)
             {
                 text += "→" + session.Summon.Glyph;
@@ -397,133 +386,53 @@ namespace Slime.Game
 
         #endregion
 
-        #region 顶部：赛程牌 + 回合胶囊 + 牌堆
+        #region 顶部：赛程 / 回合 / 战报 / 牌堆（纯文本，无容器）
 
         private void BuildTopBar()
         {
-            // 左上：赛程牌——这一场是三幕九关廿七战里的哪一战，一眼要能看见
-            stageChipFill = Ui.Ticket("StageChip", Root, 8,
-                Theme.WithAlpha(Theme.Ink, 0.86f), Theme.WithAlpha(Theme.Paper, 0.22f), 1);
-            stageChip = stageChipFill.rectTransform;
-            // 宽 520 是量出来的：章节名「第四章 · 混沌深渊」按 24 号排开要 240 往右，
-            // 原来只有 430 宽、进度点又压在右半边，两者直接叠成一团。
-            Ui.Fixed(stageChip, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(TopInset, -TopInset), new Vector2(520f, 54f));
+            stageLabel = Ui.Label("StageName", Root, string.Empty, 16,
+                Theme.WithAlpha(Theme.Paper, 0.55f), TextAlignmentOptions.Center);
+            Ui.Fixed(stageLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -44f), new Vector2(600f, 20f));
 
-            stageLabel = Ui.Label("StageName", stageChip, string.Empty, Theme.H4, Theme.Text, TextAlignmentOptions.Left);
-            Ui.Fixed(stageLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(20f, 0f), new Vector2(320f, 30f));
+            turnLabel = Ui.Label("Turn", Root, string.Empty, 16,
+                Theme.WithAlpha(Theme.Paper, 0.55f), TextAlignmentOptions.Center);
+            Ui.Fixed(turnLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -68f), new Vector2(600f, 20f));
 
-            // 本章进度点：按层数铺开，走过的点亮
-            int pipCount = Mathf.Clamp(EnemyRoster.FloorsPerChapter / 2, 3, 7);
-            for (int i = 0; i < pipCount; i++)
-            {
-                var pip = Ui.Panel("StagePip" + i, stageChip,
-                    SpriteForge.Circle(26, Theme.PanelSunken, Theme.WithAlpha(Theme.Border, 0.8f), 1), Color.white);
-                // 进度点居中偏右，和单行标题同一行
-                Ui.Fixed(pip.rectTransform, new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f),
-                    new Vector2(-24f - (pipCount - 1 - i) * 28f, 0f), new Vector2(16f, 16f));
-                stagePips.Add(pip);
-            }
-
-            // 中：回合胶囊
-            var capsule = Ui.Ticket("TurnCapsule", Root, 8,
-                Theme.WithAlpha(Theme.Ink, 0.72f), Theme.WithAlpha(Theme.Paper, 0.18f), 1);
-            Ui.Fixed(capsule.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -TopInset), new Vector2(420f, 54f));
-
-            turnLabel = Ui.Label("Turn", capsule.transform, string.Empty, Theme.H4, Theme.Text, TextAlignmentOptions.Center);
-            Ui.Stretch(turnLabel.rectTransform, 12f, 0f, 12f, 0f);
-
-            // 战报：平时隐形，有事才在胶囊下方淡出，不留常驻文字块
-            banner = Ui.Label("Banner", Root, string.Empty, Theme.Body,
+            banner = Ui.Label("Banner", Root, string.Empty, 16,
                 Theme.WithAlpha(Theme.TextDim, 0f), TextAlignmentOptions.Center);
             Ui.Fixed(banner.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -106f), new Vector2(760f, 32f));
+                new Vector2(0f, -94f), new Vector2(760f, 24f));
 
-            // 右上：认输（教程里换成跳过）。哑光 GhostButton——它是最不该被点到的按钮，不能和结束回合抢金
-            var quit = Ui.GhostButton("Quit", Root, lesson != null ? "跳过教程" : "认输", Theme.Caption, OnQuitClicked);
-            Ui.Fixed(quit.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-TopInset, -TopInset), new Vector2(150f, 54f));
+            drawPileCount = BuildPileLabel("抽牌", 52f);
+            discardPileCount = BuildPileLabel("弃牌", 28f);
+        }
 
-            drawPileCount = BuildPile(DrawPileX, PileY, "抽牌");
-            discardPileCount = BuildPile(DiscardPileX, PileY, "弃牌");
+        private TextMeshProUGUI BuildPileLabel(string caption, float bottom)
+        {
+            var label = Ui.Label("Pile" + caption, Root, caption + " 0", 16,
+                Theme.WithAlpha(Theme.Paper, 0.55f), TextAlignmentOptions.Left);
+            Ui.Fixed(label.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
+                new Vector2(64f, bottom), new Vector2(240f, 20f));
+            return label;
         }
 
         private void RefreshStageChip()
         {
-            Color accent = Theme.SeriesColor(session.EnemyInfo.Accent);
-
             stageLabel.text = "第 " + (session.Floor + 1) + " 层" +
                               (session.IsBoss ? " · 首领" : session.IsElite ? " · 精英" : string.Empty);
-
-            Color border = session.IsBoss ? Theme.Danger : Theme.WithAlpha(accent, 0.5f);
-            stageChipFill.sprite = SpriteForge.CutPanel(8, Theme.WithAlpha(Theme.Ink, 0.86f), border, 1);
-            stageChipFill.type = Image.Type.Sliced;
-            stageChipFill.color = Color.white;
-
-            stageLabel.color = session.IsBoss ? Theme.Danger : Theme.Paper;
-
-            // 小点表示本章进度：走到哪一层、还剩多少
-            for (int i = 0; i < stagePips.Count; i++)
-            {
-                float f = stagePips.Count <= 1 ? 0f : (float)i / (stagePips.Count - 1);
-                int pipFloor = Mathf.RoundToInt(f * (EnemyRoster.FloorsPerChapter - 1));
-                bool done = pipFloor < session.Floor;
-                bool current = pipFloor == session.Floor;
-                Color c = done ? Theme.Gold : (current ? accent : Theme.TextFaint);
-                stagePips[i].sprite = SpriteForge.Circle(26,
-                    Theme.WithAlpha(c, current ? 0.95f : 0.55f),
-                    Theme.WithAlpha(Theme.Lighten(c, 0.3f), 0.85f), 1);
-                stagePips[i].color = Color.white;
-                stagePips[i].rectTransform.sizeDelta = new Vector2(current ? 20f : 14f, current ? 20f : 14f);
-            }
-        }
-
-        /// <summary>底部牌桌台面：把魔力、手牌、牌堆、结束回合统一到一整块区域里。</summary>
-        private void BuildTable()
-        {
-            var table = Ui.Panel("Table", Root, SpriteForge.Scrim(32, 256, Theme.BgDeep, 0f, 0.85f), Color.white);
-            Ui.Fixed(table.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, -70f), new Vector2(1920f, 420f));
-
-            // 台面上沿的一条细高光，明确"这里是桌面"
-            var edge = Ui.Panel("TableEdge", Root, SpriteForge.Panel(2, Theme.WithAlpha(Theme.Border, 0.85f), Color.clear, 0), Color.white);
-            Ui.Fixed(edge.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 262f), new Vector2(1760f, 2f));
-        }
-
-        private TextMeshProUGUI BuildPile(float x, float y, string caption)
-        {
-            // 牌堆 = 一小摞牌背 + 数量 + 名称，分踞左下 / 右下角
-            var pile = Ui.Ticket("Pile" + caption, Root, 8,
-                Theme.WithAlpha(Theme.PanelSunken, 0.92f), Theme.WithAlpha(Theme.Paper, 0.18f), 1);
-            Ui.Fixed(pile.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(x, y), new Vector2(108f, 132f));
-
-            var back = Ui.Ticket("Back", pile.transform, 4, Theme.WithAlpha(Theme.PanelRaised, 0.5f), Color.clear, 0);
-            Ui.Fixed(back.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -8f), new Vector2(78f, 56f));
-
-            var cap = Ui.Label("Cap", pile.transform, caption, Theme.Caption, Theme.TextDim, TextAlignmentOptions.Center);
-            cap.characterSpacing = 3f;
-            Ui.Fixed(cap.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -8f), new Vector2(96f, 26f));
-
-            var count = Ui.Label("Count", pile.transform, "0", Theme.H2, Theme.Paper, TextAlignmentOptions.Center);
-            Ui.Fixed(count.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -12f), new Vector2(90f, 54f));
-
-            return count;
+            stageLabel.color = session.IsBoss
+                ? Theme.Danger
+                : Theme.WithAlpha(Theme.Paper, 0.55f);
         }
 
         #endregion
 
-        #region 玩家
+        #region 玩家（左上 HUD 文本列 + 立绘）
 
         private void BuildPlayer()
         {
-            // 玩家立于左中场，面向右上方的敌人——不再缩在角落的小面板里
             var halo = Ui.Panel("PlayerHalo", Root, SpriteForge.Glow(256, Theme.WithAlpha(Theme.Accent, 0.5f)), Color.white);
             Ui.Fixed(halo.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(-StageX, PortraitY - 4f), new Vector2(330f, 330f));
@@ -534,209 +443,127 @@ namespace Slime.Game
                 ? heroArt
                 : SpriteForge.Slime(220, Theme.Accent, Theme.BgDeep, 4242, false, SlimeFace.Neutral);
             playerPortrait.preserveAspect = true;
-            // 立绘素材本身朝左，而玩家站在战场左侧、敌人站在右侧 ——
-            // 不镜像的话主角是背对着敌人打的。
             playerPortrait.rectTransform.localScale = new Vector3(-1f, 1f, 1f);
             Ui.Fixed(playerPortrait.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(-StageX, PortraitY), new Vector2(PortraitSize, PortraitSize));
             playerBaseScale = playerPortrait.rectTransform.localScale;
             playerBasePos = playerPortrait.rectTransform.anchoredPosition;
 
-            // 脚下的影子，把立绘"放"在地上
             var shadow = Ui.Panel("PlayerShadow", Root, SpriteForge.Glow(128, Theme.WithAlpha(Color.black, 0.5f)), Color.white);
             Ui.Fixed(shadow.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(-StageX, PortraitY - PortraitSize * 0.5f - 16f), new Vector2(250f, 54f));
 
-            // 与敌人完全同构的信息列：名字 / 血条 / 护盾与增益（chips 流式）
-            var nameLabel = Ui.Label("PlayerName", Root, "你", Theme.H2, Theme.Text, TextAlignmentOptions.Center);
-            Ui.Fixed(nameLabel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-StageX, NameY), new Vector2(460f, 40f));
+            // 左上：生命 / 能量 / 增益 / 召唤，纯文本 + 1px 线，无面板。
+            // 教程里 Gove 气泡占住左上角，生命与能量整块下移到气泡下方，增益行不显示。
+            float top = lesson != null ? 244f : 56f;
+            playerHpText = Ui.Label("HpText", Root, string.Empty, 20,
+                Theme.WithAlpha(Theme.Paper, 0.85f), TextAlignmentOptions.Left);
+            Ui.Fixed(playerHpText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(64f, -top), new Vector2(240f, 26f));
 
-            var hpBack = Ui.Ticket("HpBar", Root, 8, Theme.PanelSunken, Theme.WithAlpha(Theme.Danger, 0.45f), 1);
-            Ui.Fixed(hpBack.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-StageX, HpY), new Vector2(HpBarW, 30f));
+            var hpLine = Ui.Solid("HpLine", Root, Theme.WithAlpha(Theme.Paper, 0.25f));
+            hpLine.raycastTarget = false;
+            Ui.Fixed(hpLine.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(64f, -(top + 32f)), new Vector2(240f, 1f));
 
-            playerHpFill = Ui.Panel("HpFill", hpBack.transform, SpriteForge.Bar(64, 22, 8, Theme.Hp), Color.white);
-            playerHpFill.type = Image.Type.Sliced;
-            Ui.Fixed(playerHpFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(3f, 0f), new Vector2(HpBarW - 8f, 22f));
+            playerHpLineFill = Ui.Solid("HpFill", hpLine.transform, Theme.Hp);
+            playerHpLineFill.raycastTarget = false;
+            Ui.Fixed(playerHpLineFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                Vector2.zero, new Vector2(240f, 1f));
 
-            playerHpText = Ui.Label("HpText", hpBack.transform, string.Empty, Theme.Caption, Theme.Text, TextAlignmentOptions.Center);
-            Ui.Stretch(playerHpText.rectTransform, 0f, 0f, 0f, 1f);
+            energyText = Ui.Label("EnergyText", Root, string.Empty, 16,
+                Theme.WithAlpha(Theme.Paper, 0.70f), TextAlignmentOptions.Left);
+            Ui.Fixed(energyText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(64f, -(top + 46f)), new Vector2(240f, 20f));
 
-            // 增益：与血条左缘对齐，流式排布，护盾作为第一枚 chip 混排。
-            // 拖拽出牌时会临时淡出——这块地方正好和出牌区重叠，不淡出会糊成一片。
-            playerBuffs = Ui.Node("Buffs", Root);
-            playerBuffsFade = playerBuffs.gameObject.AddComponent<CanvasGroup>();
-            Ui.Fixed(playerBuffs, new Vector2(0.5f, 0.5f), new Vector2(0f, 1f),
-                new Vector2(-StageX - HpBarW * 0.5f, StatusY), new Vector2(HpBarW, 80f));
+            var energyLine = Ui.Solid("EnergyLine", Root, Theme.WithAlpha(Theme.Paper, 0.25f));
+            energyLine.raycastTarget = false;
+            Ui.Fixed(energyLine.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(64f, -(top + 70f)), new Vector2(240f, 1f));
 
-            // 魔力宝石：左下角，一颗大宝石 + 数字
-            manaRow = Ui.Node("ManaRow", Root);
-            Ui.Fixed(manaRow, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(ManaX, ManaY), new Vector2(240f, 120f));
+            energyLineFill = Ui.Solid("EnergyFill", energyLine.transform, Theme.Mana);
+            energyLineFill.raycastTarget = false;
+            Ui.Fixed(energyLineFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                Vector2.zero, new Vector2(240f, 1f));
 
-            BuildSummonSlot();
-        }
-
-        /// <summary>玩家侧召唤槽：字形徽章 + 攻击数字 + 生命条，不写文字标签；无召唤时不占位。</summary>
-        private void BuildSummonSlot()
-        {
-            summonRoot = Ui.Node("SummonSlot", Root);
-            summonFade = summonRoot.gameObject.AddComponent<CanvasGroup>();
-            summonFade.alpha = 0f;
-            Ui.Fixed(summonRoot, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-StageX - 304f, PortraitY - 26f), new Vector2(176f, 128f));
-
-            summonBadge = Ui.Panel("Badge", summonRoot,
-                SpriteForge.Circle(88, Theme.WithAlpha(Theme.Darken(Theme.SeriesSpirit, 0.72f), 0.95f), Theme.SeriesSpirit, 2),
-                Color.white);
-            Ui.Fixed(summonBadge.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-44f, 18f), new Vector2(84f, 84f));
-
-            summonArt = Ui.Panel("Art", summonBadge.transform, null, Theme.WithAlpha(Color.white, 0.30f));
-            summonArt.preserveAspect = true;
-            Ui.Fixed(summonArt.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 0f), new Vector2(54f, 54f));
-
-            summonGlyph = Ui.Label("Glyph", summonBadge.transform, string.Empty, 40, Theme.Paper,
-                TextAlignmentOptions.Center);
-            summonGlyph.fontStyle = FontStyles.Bold;
-            Ui.Stretch(summonGlyph.rectTransform, 0f, 0f, 0f, 0f);
-
-            summonAtkLabel = Ui.Label("Atk", summonRoot, string.Empty, 46, Theme.Gold, TextAlignmentOptions.Left);
-            summonAtkLabel.fontStyle = FontStyles.Bold;
-            Ui.Fixed(summonAtkLabel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(40f, 18f), new Vector2(80f, 58f));
-
-            var hpBack = Ui.Ticket("HpBack", summonRoot, 6,
-                Theme.WithAlpha(Theme.PanelSunken, 0.95f), Theme.WithAlpha(Theme.SeriesSpirit, 0.55f), 1);
-            Ui.Fixed(hpBack.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -40f), new Vector2(156f, 18f));
-
-            summonHpFill = Ui.Panel("HpFill", hpBack.transform, SpriteForge.Bar(32, 12, 4, Theme.Hp), Color.white);
-            Ui.Fixed(summonHpFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(3f, 0f), new Vector2(150f, 12f));
-
-            summonRoot.gameObject.SetActive(false);
-        }
-
-        private static Color SummonAccent(SummonDef def)
-        {
-            switch (def.Id)
+            playerBuffsText = Ui.Label("PlayerBuffs", Root, string.Empty, 16,
+                Theme.WithAlpha(Theme.Paper, 0.85f), TextAlignmentOptions.TopLeft);
+            playerBuffsText.textWrappingMode = TextWrappingModes.Normal;
+            Ui.Fixed(playerBuffsText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(64f, -138f), new Vector2(420f, 44f));
+            playerBuffsFade = HollowUi.Group(playerBuffsText.rectTransform, 1f);
+            if (lesson != null)
             {
-                case "mud": return Theme.SeriesTemper;
-                case "flame": return Theme.SeriesFire;
-                case "shade": return Theme.SeriesSpirit;
-                default: return Theme.SeriesSpirit;
+                playerBuffsText.gameObject.SetActive(false);
             }
+
+            summonText = Ui.Label("SummonText", Root, string.Empty, 16,
+                Theme.WithAlpha(Theme.Paper, 0.85f), TextAlignmentOptions.Left);
+            Ui.Fixed(summonText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
+                new Vector2(64f, -184f), new Vector2(420f, 20f));
+            summonFade = HollowUi.Group(summonText.rectTransform, 0f);
+            summonText.gameObject.SetActive(false);
         }
 
         private void RefreshSummon()
         {
-            if (summonRoot == null)
+            if (summonText == null)
             {
                 return;
             }
 
             var cur = session.Summon;
-            bool curExists = cur != null && cur.Def != null;
+            bool exists = cur != null && cur.Def != null;
+            if (!exists)
+            {
+                shownSummon = null;
+                return;
+            }
 
-            if (curExists && ReferenceEquals(cur, shownSummon))
+            if (ReferenceEquals(cur, shownSummon))
             {
                 ApplySummonValues(cur);
                 return;
             }
 
-            if (!curExists && shownSummon == null && !summonFadingOut)
-            {
-                return;
-            }
-
-            // 替换或离场：旧召唤物先 0.12 秒淡出，再切到新状态淡入
-            if (summonAlpha > 0.001f)
-            {
-                pendingSummon = curExists ? cur : null;
-                summonFadingOut = true;
-                return;
-            }
-
-            SwitchSummon(curExists ? cur : null);
-        }
-
-        private void SwitchSummon(SummonUnit cur)
-        {
-            summonFadingOut = false;
             shownSummon = cur;
-
-            if (cur == null || cur.Def == null)
-            {
-                shownSummon = null;
-                summonAlpha = 0f;
-                summonFade.alpha = 0f;
-                if (summonRoot != null)
-                {
-                    summonRoot.gameObject.SetActive(false);
-                }
-
-                return;
-            }
-
-            var def = cur.Def;
-            Color accent = SummonAccent(def);
-            summonRoot.gameObject.SetActive(true);
+            summonText.gameObject.SetActive(true);
             summonAlpha = 0f;
             summonFade.alpha = 0f;
-
-            summonBadge.sprite = SpriteForge.Circle(88,
-                Theme.WithAlpha(Theme.Darken(accent, 0.72f), 0.95f), accent, 2);
-            summonBadge.color = Color.white;
-
-            Sprite art = ArtLib.Summon(def.Sprite);
-            summonArt.sprite = art != null ? art : SpriteForge.Summon(128, def.Id, accent);
-            summonGlyph.text = def.Glyph;
-            summonGlyph.color = Theme.Lighten(accent, 0.55f);
             ApplySummonValues(cur);
         }
 
         private void ApplySummonValues(SummonUnit cur)
         {
-            if (cur == null || cur.Def == null || summonAtkLabel == null)
+            if (cur == null || cur.Def == null || summonText == null)
             {
                 return;
             }
 
             int atk = Mathf.Max(0, cur.Def.Attack + session.SummonAttackBonus);
-            string atkText = atk.ToString();
-            if (summonAtkLabel.text != atkText)
-            {
-                summonAtkLabel.text = atkText;
-            }
-
-            float pct = cur.HpMax > 0 ? Mathf.Clamp01((float)cur.Hp / cur.HpMax) : 0f;
-            Ui.Fixed(summonHpFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(3f, 0f), new Vector2(Mathf.Max(0f, 150f * pct), 12f));
+            summonText.text = "召唤 " + cur.Def.Name + "  " + cur.Def.Glyph + "  攻 " + atk +
+                              " · 生命 " + cur.Hp + "/" + cur.HpMax;
         }
 
-        /// <summary>召唤槽淡入淡出：每帧推进 alpha，离场/替换用 Theme.Fast（0.12 秒）。</summary>
+        /// <summary>召唤文本淡入淡出：每帧推进 alpha，离场用 Theme.Fast（0.12 秒）。</summary>
         private void TickSummon(float dt)
         {
-            if (summonRoot == null)
+            if (summonText == null)
             {
                 return;
             }
 
-            float target = summonFadingOut || shownSummon == null ? 0f : 1f;
+            bool exists = session.Summon != null && session.Summon.Def != null;
+            float target = exists ? 1f : 0f;
             if (!Mathf.Approximately(summonAlpha, target))
             {
                 summonAlpha = Mathf.MoveTowards(summonAlpha, target, dt / Theme.Fast);
                 summonFade.alpha = summonAlpha;
             }
 
-            if (summonFadingOut && summonAlpha <= 0.001f)
+            if (!exists && summonAlpha <= 0.001f && summonText.gameObject.activeSelf)
             {
-                var next = pendingSummon;
-                pendingSummon = null;
-                SwitchSummon(next);
+                summonText.gameObject.SetActive(false);
             }
         }
 
@@ -744,42 +571,18 @@ namespace Slime.Game
         {
             var p = session.Player;
 
-            var fillRt = playerHpFill.rectTransform;
-            Ui.Fixed(fillRt, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(3f, 0f),
-                new Vector2(Mathf.Max(0f, (HpBarW - 8f) * p.HealthPercent), 22f));
+            Ui.Fixed(playerHpLineFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                Vector2.zero, new Vector2(Mathf.Max(0f, 240f * p.HealthPercent), 1f));
+            playerHpLineFill.color = Color.Lerp(Theme.Danger, Theme.Hp, p.HealthPercent);
+            playerHpText.text = "生命 " + p.Hp + " / " + p.HpMax;
 
-            Color hpColor = Color.Lerp(Theme.Danger, Theme.Hp, p.HealthPercent);
-            playerHpFill.sprite = SpriteForge.Bar(64, 22, 8, hpColor);
-            playerHpFill.type = Image.Type.Sliced;
-            playerHpFill.color = Color.white;
+            float energyPct = p.EnergyMax > 0 ? Mathf.Clamp01((float)p.Energy / p.EnergyMax) : 0f;
+            Ui.Fixed(energyLineFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
+                Vector2.zero, new Vector2(Mathf.Max(0f, 240f * energyPct), 1f));
+            energyText.text = "能量 " + p.Energy + " / " + p.EnergyMax;
 
-            playerHpText.text = p.Hp + " / " + p.HpMax;
-
-            RebuildMana();
-            RebuildBuffs(playerBuffs, p);
+            RebuildBuffs(p);
             RefreshSummon();
-        }
-
-        private void RebuildMana()
-        {
-            Ui.ClearChildren(manaRow);
-
-            var p = session.Player;
-
-            // 一颗大宝石替代整排珠子：当前能量写在宝石里，上限跟在右侧
-            var gem = Ui.Panel("ManaGem", manaRow,
-                SpriteForge.Circle(72, Theme.Mana, Theme.Lighten(Theme.Mana, 0.45f), 4), Color.white);
-            Ui.Fixed(gem.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-42f, 0f), new Vector2(84f, 84f));
-
-            var manaText = Ui.Label("ManaText", gem.transform, p.Energy.ToString(), Theme.H3,
-                Theme.BgDeep, TextAlignmentOptions.Center);
-            Ui.Stretch(manaText.rectTransform, 0f, 0f, 0f, 0f);
-
-            var value = Ui.Label("ManaValue", manaRow, "/ " + p.EnergyMax, Theme.H3, Theme.Text,
-                TextAlignmentOptions.Left);
-            Ui.Fixed(value.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(14f, 0f), new Vector2(120f, 40f));
         }
 
         #endregion
@@ -790,23 +593,40 @@ namespace Slime.Game
         {
             handRoot = Ui.Node("Hand", Root);
 
-            // 结束回合：贴右缘、垂直居中偏下，纸白实心块墨字；可用性改用整体明暗表达。
-            endTurnImage = Ui.Ticket("EndTurn", Root, 12, Theme.Paper, Theme.Paper, 0, true);
-
-            Ui.Fixed(endTurnImage.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(EndTurnX, EndTurnY), new Vector2(264f, 78f));
-
-            endTurnButton = endTurnImage.gameObject.AddComponent<Button>();
-            endTurnButton.targetGraphic = endTurnImage;
+            // 结束回合：右下角纯文字 + 1px 线，无按钮壳
+            var endRt = Ui.Node("EndTurn", Root);
+            Ui.Fixed(endRt, new Vector2(1f, 0f), new Vector2(1f, 0f),
+                new Vector2(-64f, 48f), new Vector2(240f, 40f));
+            var endHit = Ui.Solid("Hit", endRt, new Color(1f, 1f, 1f, 0.001f), true);
+            Ui.Stretch(endHit.rectTransform, 0f, 0f, 0f, 0f);
+            endTurnButton = endHit.gameObject.AddComponent<Button>();
+            endTurnButton.transition = Selectable.Transition.None;
             endTurnButton.onClick.AddListener(OnEndTurnClicked);
 
-            endTurnLabel = Ui.Label("EndTurnLabel", endTurnImage.transform, "结 束 回 合", Theme.H3,
-                Theme.Ink, TextAlignmentOptions.Center);
-            endTurnLabel.fontStyle = FontStyles.Bold;
-            endTurnLabel.characterSpacing = 2f;
-            Ui.Stretch(endTurnLabel.rectTransform, 0f, 0f, 0f, 0f);
+            endTurnLabel = Ui.Label("EndTurnLabel", endRt, "结束回合", 26,
+                Theme.Paper, TextAlignmentOptions.Right);
+            Ui.Stretch(endTurnLabel.rectTransform, 0f, 0f, 0f, 6f);
 
-            // 手牌出空时，提示语正好落在出牌区的位置上——那块地方空着总得说明它为什么空
+            endTurnLine = Ui.Solid("EndTurnLine", endRt, Theme.Paper);
+            endTurnLine.raycastTarget = false;
+            endTurnLine.rectTransform.anchorMin = new Vector2(0f, 0f);
+            endTurnLine.rectTransform.anchorMax = new Vector2(1f, 0f);
+            endTurnLine.rectTransform.pivot = new Vector2(0.5f, 0f);
+            endTurnLine.rectTransform.offsetMin = new Vector2(0f, 0f);
+            endTurnLine.rectTransform.offsetMax = new Vector2(0f, 1f);
+
+            var pauseRt = Ui.Node("PauseHint", Root);
+            Ui.Fixed(pauseRt, new Vector2(1f, 0f), new Vector2(1f, 0f),
+                new Vector2(-64f, 94f), new Vector2(240f, 20f));
+            var pHit = Ui.Solid("Hit", pauseRt, new Color(1f, 1f, 1f, 0.001f), true);
+            Ui.Stretch(pHit.rectTransform, 0f, 0f, 0f, 0f);
+            var pBtn = pHit.gameObject.AddComponent<Button>();
+            pBtn.transition = Selectable.Transition.None;
+            pBtn.onClick.AddListener(OpenPause);
+            var pLabel = Ui.Label("Label", pauseRt, "暂停  Esc", 16,
+                Theme.WithAlpha(Theme.Paper, 0.40f), TextAlignmentOptions.Right);
+            Ui.Stretch(pLabel.rectTransform, 0f, 0f, 0f, 0f);
+
             emptyHint = Ui.Label("EmptyHand", Root, "手 牌 已 空", Theme.H3,
                 Theme.WithAlpha(Theme.TextFaint, 0.92f), TextAlignmentOptions.Center);
             Ui.Fixed(emptyHint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
@@ -816,34 +636,29 @@ namespace Slime.Game
 
         /// <summary>
         /// 拖拽层 = 出牌释放区 + 目标指示环 + 被拖起来的牌。
-        /// 它在最上层，平时完全不可见/不挡射线，一旦开始拖动才浮出来。
+        /// 释放区只用一条 1px 线与一行文字，不画底板与边框。
         /// </summary>
         private void BuildDragLayer()
         {
             dragLayer = Ui.Node("DragLayer", Root);
 
-            // ---- 出牌释放区 ----
             dropZone = Ui.Node("DropZone", dragLayer);
             Ui.Fixed(dropZone, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, ZoneY), new Vector2(ZoneW, ZoneH));
+            dropZoneGroup = HollowUi.Group(dropZone, 0f);
 
-            dropZoneFill = Ui.Ticket("ZoneFill", dropZone, 18,
-                Theme.WithAlpha(Theme.AccentDeep, 0.18f), Theme.WithAlpha(Theme.Accent, 0.55f), 2);
-            Ui.Stretch(dropZoneFill.rectTransform, 0f, 0f, 0f, 0f);
+            dropZoneLine = Ui.Solid("ZoneLine", dropZone, Theme.Accent);
+            dropZoneLine.raycastTarget = false;
+            Ui.Fixed(dropZoneLine.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                new Vector2(0f, 10f), new Vector2(ZoneW, 1f));
 
-            // 内圈细边线，强化"这是一个投放口"
-            dropZoneBorderImage = Ui.Ticket("ZoneInner", dropZone, 12,
-                Theme.WithAlpha(Theme.PanelSunken, 0.08f), Theme.WithAlpha(Theme.Accent, 0.26f), 1);
-            Ui.Stretch(dropZoneBorderImage.rectTransform, 12f, 12f, 12f, 12f);
-
-            dropZoneLabel = Ui.Label("ZoneLabel", dropZone, "拖 到 此 处 打 出", Theme.H3,
+            dropZoneLabel = Ui.Label("ZoneLabel", dropZone, "拖 到 此 处 打 出", 26,
                 Theme.Paper, TextAlignmentOptions.Center);
             Ui.Fixed(dropZoneLabel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -16f), new Vector2(ZoneW - 80f, 40f));
+                new Vector2(0f, -20f), new Vector2(ZoneW - 80f, 40f));
 
             dropZone.gameObject.SetActive(false);
 
-            // ---- 目标指示环：拖起来时告诉玩家这张牌会打在谁身上 ----
             targetRing = Ui.Node("TargetRing", dragLayer);
             Ui.Fixed(targetRing, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(StageX, PortraitY), new Vector2(PortraitSize + 76f, PortraitSize + 76f));
@@ -866,36 +681,20 @@ namespace Slime.Game
 
             dropZone.gameObject.SetActive(true);
             zoneShownAt = Time.unscaledTime;
+            dropZoneGroup.alpha = 0f;
+            HollowUi.FadeGroup(dropZoneGroup, 0f, 1f, 0.18f);
 
-            var fill = Theme.WithAlpha(Theme.AccentDeep, 0.18f);
-            var border = Theme.WithAlpha(Theme.Accent, 0.55f);
-            dropZoneFill.sprite = SpriteForge.CutPanel(18, fill, border, 2);
-            dropZoneFill.type = Image.Type.Sliced;
-            dropZoneFill.color = Color.white;
-
-            dropZoneBorderImage.sprite = SpriteForge.CutPanel(12,
-                Theme.WithAlpha(Theme.PanelSunken, 0.08f), Theme.WithAlpha(Theme.Accent, 0.26f), 1);
-            dropZoneBorderImage.type = Image.Type.Sliced;
-            dropZoneBorderImage.color = Color.white;
-
+            dropZoneLine.color = Theme.WithAlpha(accent, 0.55f);
             dropZoneLabel.text = "拖 到 此 处 打 出";
             dropZoneLabel.color = Theme.Paper;
 
-            // 入场：从 0.94 倍弹到 1 倍，配合整体缩放做一个"展开"感
-            dropZone.localScale = Vector3.one * 0.94f;
-            Tween.Scale(dropZone, 0.94f, 1f, 0.2f, Easing.OutBack);
-            Tween.FadeIn(dropZoneFill, 0.18f, 0f, 0f, 1f);
-            Tween.FadeIn(dropZoneLabel, 0.18f, 0f, 0f, 1f);
-
-            // 目标环
             Ui.Fixed(targetRing, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(enemyTarget ? StageX : -StageX, PortraitY),
                 new Vector2(PortraitSize + 76f, PortraitSize + 76f));
             targetRingImage.sprite = SpriteForge.Circle(256, Color.clear, Theme.WithAlpha(accent, 0.85f), 6);
-            targetRingImage.color = Color.white;
+            targetRingImage.color = Theme.WithAlpha(Color.white, 0f);
             targetRing.gameObject.SetActive(true);
-            targetRing.localScale = Vector3.one * 0.7f;
-            Tween.Scale(targetRing, 0.7f, 1f, 0.24f, Easing.OutBack);
+            Tween.FadeIn(targetRingImage, 0.18f, 0f, 0f, 1f);
         }
 
         /// <summary>拖动过程中刷新"能不能在这里松手"的反馈。</summary>
@@ -914,40 +713,24 @@ namespace Slime.Game
             dropBlocked = blocked;
             view.SetHot(inside && affordable);
 
-            // 呼吸感：进入热区时脉冲一次，别一直闪
-            if (inside && affordable)
-            {
-                Tween.Punch(dropZone, 0.030f, 0.22f);
-            }
-
-            Color accent = blocked ? Theme.Danger : Theme.Accent;
-            Color fill = blocked
-                ? Theme.WithAlpha(Theme.Danger, 0.22f)
-                : (inside ? Theme.WithAlpha(Theme.AccentDeep, 0.36f) : Theme.WithAlpha(Theme.AccentDeep, 0.18f));
-            Color border = blocked
-                ? Theme.WithAlpha(Theme.Danger, 0.95f)
-                : (inside ? Theme.Gold : Theme.WithAlpha(Theme.Accent, 0.55f));
-
-            dropZoneFill.sprite = SpriteForge.CutPanel(18, fill, border, inside || blocked ? 3 : 2);
-            dropZoneFill.type = Image.Type.Sliced;
-            dropZoneFill.color = Color.white;
-
             if (blocked)
             {
+                dropZoneLine.color = Theme.WithAlpha(Theme.Danger, 0.95f);
                 dropZoneLabel.text = "魔 力 不 足";
                 dropZoneLabel.color = Theme.Danger;
-
-                var flash = Theme.WithAlpha(Theme.Danger, 0.9f);
-                targetRingImage.sprite = SpriteForge.Circle(256, Color.clear, flash, 6);
+                targetRingImage.sprite = SpriteForge.Circle(256, Color.clear,
+                    Theme.WithAlpha(Theme.Danger, 0.9f), 6);
             }
             else if (inside)
             {
                 bool enemyTarget = !IsSelfTargeted(card);
+                dropZoneLine.color = Theme.Gold;
                 dropZoneLabel.text = "松 手 · 对 " + (enemyTarget ? session.EnemyInfo.Name : "自己") + " 使用";
                 dropZoneLabel.color = Theme.Gold;
             }
             else
             {
+                dropZoneLine.color = Theme.WithAlpha(Theme.Accent, 0.55f);
                 dropZoneLabel.text = "拖 到 此 处 打 出";
                 dropZoneLabel.color = Theme.Paper;
             }
@@ -965,7 +748,7 @@ namespace Slime.Game
                 if (dropZone != null)
                 {
                     dropZone.gameObject.SetActive(true);
-                    dropZone.localScale = Vector3.one;
+                    dropZoneGroup.alpha = 1f;
                 }
 
                 if (dropZoneLabel != null)
@@ -974,23 +757,46 @@ namespace Slime.Game
                     dropZoneLabel.color = Theme.Paper;
                 }
 
-                if (dropZoneFill != null)
+                if (dropZoneLine != null)
                 {
-                    dropZoneFill.sprite = SpriteForge.CutPanel(18,
-                        Theme.WithAlpha(Theme.AccentDeep, 0.18f), Theme.WithAlpha(Theme.Accent, 0.55f), 2);
-                    dropZoneFill.color = Color.white;
+                    dropZoneLine.color = Theme.WithAlpha(Theme.Accent, 0.55f);
                 }
             }
             else if (dropZone != null && dropZone.gameObject.activeSelf)
             {
-                Tween.Scale(dropZone, dropZone.localScale.x, 0.94f, 0.16f, Easing.OutQuad,
-                    () => { if (dropZone != null) { dropZone.gameObject.SetActive(false); } });
+                float from = dropZoneGroup.alpha;
+                Tween.To(0.16f, k =>
+                {
+                    if (dropZoneGroup != null)
+                    {
+                        dropZoneGroup.alpha = Mathf.Lerp(from, 0f, k);
+                    }
+                }, Easing.OutQuad, () =>
+                {
+                    if (dropZone != null)
+                    {
+                        dropZone.gameObject.SetActive(false);
+                    }
+                });
             }
 
             if (targetRing != null && targetRing.gameObject.activeSelf)
             {
-                Tween.Scale(targetRing, targetRing.localScale.x, 0.7f, 0.16f, Easing.OutQuad,
-                    () => { if (targetRing != null) { targetRing.gameObject.SetActive(false); } });
+                var img = targetRingImage;
+                float from = img != null ? img.color.a : 0f;
+                Tween.To(0.16f, k =>
+                {
+                    if (img != null)
+                    {
+                        img.color = Theme.WithAlpha(Color.white, Mathf.Lerp(from, 0f, k));
+                    }
+                }, Easing.OutQuad, () =>
+                {
+                    if (targetRing != null)
+                    {
+                        targetRing.gameObject.SetActive(false);
+                    }
+                });
             }
         }
 
@@ -1312,14 +1118,9 @@ namespace Slime.Game
             GameApp.I.Audio.PlaySfx("ui_click");
 
             dropZone.gameObject.SetActive(true);
-            dropZone.localScale = Vector3.one * 0.94f;
-            Tween.Scale(dropZone, 0.94f, 1f, 0.2f, Easing.OutBack);
-
-            dropZoneFill.sprite = SpriteForge.CutPanel(18,
-                Theme.WithAlpha(Theme.Gold, 0.2f), Theme.WithAlpha(Theme.Gold, 0.9f), 3);
-            dropZoneFill.type = Image.Type.Sliced;
-            dropZoneFill.color = Color.white;
-
+            dropZoneGroup.alpha = 0f;
+            HollowUi.FadeGroup(dropZoneGroup, 0f, 1f, 0.18f);
+            dropZoneLine.color = Theme.WithAlpha(Theme.Gold, 0.9f);
             dropZoneLabel.text = "把 这 张 牌 拖 到 这 里";
             dropZoneLabel.color = Theme.Gold;
 
@@ -1364,7 +1165,7 @@ namespace Slime.Game
                 ? new Vector2(StageX, PortraitY + halfH)
                 : new Vector2(-StageX, PortraitY + halfH);
 
-            Tween.Punch(endTurnImage.rectTransform, 0.06f, 0.2f);
+            Tween.Punch(endTurnLine.rectTransform, 0.06f, 0.2f);
 
             view.FlyOut(target, () =>
             {
@@ -1394,19 +1195,52 @@ namespace Slime.Game
             GameApp.I.Run(EnemyTurnRoutine());
         }
 
-        private void OnQuitClicked()
+        private void OpenPause()
         {
-            GameApp.I.Audio.PlaySfx("ui_click");
-            if (lesson != null)
+            // 敌方回合与演出期间不允许暂停：敌方回合是协程驱动，暂停层挡不住它继续推进。
+            if (pauseMenu == null || pauseMenu.IsOpen || dragView != null ||
+                busy || session.Phase != BattlePhase.PlayerTurn ||
+                session.Finished || resultShown || startDelay > 0f)
             {
-                lesson.Skip();
                 return;
             }
 
+            GameApp.I.Audio.PlaySfx("ui_click");
+            pauseMenu.Open();
+        }
+
+        private void OnPauseSettings()
+        {
+            GameApp.I.Audio.PlaySfx("ui_click");
+            GameApp.I.Push(new SettingsScreen());
+        }
+
+        private void OnPauseHome()
+        {
+            var app = GameApp.I;
+            app.Audio.PlaySfx("ui_click");
+            app.Director.AbandonRun();
+            app.PersistMeta();
+            app.Fade(0f, 1f, 0.30f, () =>
+            {
+                app.Replace(new HomeScreen());
+                app.Fade(1f, 0f, 0.35f, null);
+            });
+        }
+
+        private void OnPauseSurrender()
+        {
+            var app = GameApp.I;
+            app.Audio.PlaySfx("ui_click");
+
             // 认输即本局结束：走统一的失败结算，而不是只记一次战斗
-            GameApp.I.Director.SettleDefeat(session);
-            GameApp.I.PersistMeta();
-            GameApp.I.Replace(new ResultScreen(false, session));
+            app.Director.SettleDefeat(session);
+            app.PersistMeta();
+            app.Fade(0f, 1f, 0.30f, () =>
+            {
+                app.Replace(new ResultScreen(false, session));
+                app.Fade(1f, 0f, 0.35f, null);
+            });
         }
 
         #endregion
@@ -1427,14 +1261,14 @@ namespace Slime.Game
             turnLabel.text = "第 " + session.TurnNumber + " 回合 · " +
                 (session.Phase == BattlePhase.PlayerTurn ? "你的行动"
                     : (session.Phase == BattlePhase.EnemyTurn ? "敌方行动中…" : "对决结束"));
-            drawPileCount.text = session.Player.DrawPile.Count.ToString();
-            discardPileCount.text = session.Player.DiscardPile.Count.ToString();
+            drawPileCount.text = "抽牌 " + session.Player.DrawPile.Count;
+            discardPileCount.text = "弃牌 " + session.Player.DiscardPile.Count;
 
-            // 回合胶囊是状态信息不是敌人属性：字色统一正文白，
+            // 回合行是状态信息不是敌人属性：字色统一纸白 55%，
             // 只有「敌方行动中」这一种情况用暖色提醒「轮不到你」。
             turnLabel.color = session.Phase == BattlePhase.EnemyTurn
                 ? Theme.Lighten(Theme.SeriesBlade, 0.3f)
-                : Theme.Paper;
+                : Theme.WithAlpha(Theme.Paper, 0.55f);
         }
 
         private void RefreshHand()
@@ -1559,13 +1393,8 @@ namespace Slime.Game
         {
             bool on = !busy && session.Phase == BattlePhase.PlayerTurn && !session.Finished;
             endTurnButton.interactable = on;
-            endTurnLabel.color = on ? Theme.Ink : Theme.TextFaint;
-
-            var fill = on ? Theme.Paper : Theme.WithAlpha(Theme.PanelRaised, 0.92f);
-            var border = on ? Theme.Paper : Theme.WithAlpha(Theme.Paper, 0.16f);
-            endTurnImage.sprite = SpriteForge.CutPanel(12, fill, border, on ? 0 : 1);
-            endTurnImage.type = Image.Type.Sliced;
-            endTurnImage.color = Color.white;
+            endTurnLabel.color = on ? Theme.Paper : Theme.WithAlpha(Theme.Paper, 0.30f);
+            endTurnLine.color = on ? Theme.Paper : Theme.WithAlpha(Theme.Paper, 0.25f);
         }
 
         /// <summary>打向敌人还是自己：看卡定义的目标，不再靠猜 op 名字。</summary>
@@ -1574,19 +1403,20 @@ namespace Slime.Game
             return card.Def.Target != CardTarget.Enemy;
         }
 
-        private void RebuildStatus(RectTransform row, BattleUnit unit, bool onEnemy)
+        /// <summary>敌方状态行：护盾与全部状态按「名 层数」拼成一行文本，超宽自动折行。</summary>
+        private void RebuildStatus(BattleUnit unit)
         {
-            Ui.ClearChildren(row);
-
-            float x = 0f;
-            float y = 0f;
-
-            if (unit.Shield > 0)
+            if (enemyStatusText == null)
             {
-                MakeChip(row, "护盾 " + unit.Shield, Theme.Shield, ref x, y, StatusKind.None);
+                return;
             }
 
-            // 状态统一按层数计量，增益与减益分色显示
+            var parts = new List<string>();
+            if (unit.Shield > 0)
+            {
+                parts.Add("护盾 " + unit.Shield);
+            }
+
             foreach (var pair in unit.Status)
             {
                 if (pair.Value <= 0)
@@ -1594,78 +1424,31 @@ namespace Slime.Game
                     continue;
                 }
 
-                bool isBuff = Statuses.IsBuff(pair.Key);
-                Color color = isBuff ? Theme.Gold : Theme.Danger;
-                MakeChip(row, Statuses.DisplayName(pair.Key) + " " + pair.Value, color, ref x, y, pair.Key);
+                parts.Add(Statuses.DisplayName(pair.Key) + " " + pair.Value);
             }
 
-            // 居中排布
-            float total = x;
-            var rect = row;
-            for (int i = 0; i < rect.childCount; i++)
+            string text = string.Join("  ·  ", parts);
+            if (enemyStatusText.text != text)
             {
-                var child = rect.GetChild(i) as RectTransform;
-                if (child == null)
-                {
-                    continue;
-                }
-
-                float cx = child.anchoredPosition.x;
-                child.anchoredPosition = new Vector2(cx - total * 0.5f, 0f);
+                enemyStatusText.text = text;
             }
         }
 
-        /// <summary>
-        /// 状态标记。可点开机制说明 —— 「中毒 6」本身不告诉你它什么时候掉血、
-        /// 会不会被护盾挡住，而那正是决定「现在引爆还是再攒一轮」的关键。
-        /// </summary>
-        private void MakeChip(RectTransform row, string text, Color color, ref float x, float y, StatusKind kind)
+        /// <summary>玩家增益行：护盾、增益状态与已生效的能力牌，一行文本按中缀连接。</summary>
+        private void RebuildBuffs(BattleUnit unit)
         {
-            int width = Mathf.Clamp(24 + text.Length * 15, 76, 300);
-            var chip = Ui.Ticket("Chip", row, 6,
-                Theme.WithAlpha(Theme.Darken(color, 0.72f), 0.92f), Theme.WithAlpha(color, 0.65f), 1, true);
-            // 锚在父节点中心，x 先按累加宽度摆放，最后统一左移一半做整体居中
-            Ui.Fixed(chip.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(x + width * 0.5f, y), new Vector2(width, 32f));
-
-            var label = Ui.Label("ChipText", chip.transform, text, Theme.Caption, Theme.Lighten(color, 0.35f), TextAlignmentOptions.Center);
-            Ui.Stretch(label.rectTransform, 8f, 1f, 8f, 1f);
-
-            // 没有对应词条时不挂点击，避免点出空面板
-            var entry = kind == StatusKind.None ? Glossary.ByName("护盾") : Glossary.ForStatus(kind);
-            if (entry != null)
+            if (playerBuffsText == null)
             {
-                var btn = chip.gameObject.AddComponent<Button>();
-                btn.targetGraphic = chip;
-                var colors = btn.colors;
-                colors.normalColor = Color.white;
-                colors.highlightedColor = new Color(1.18f, 1.18f, 1.18f, 1f);
-                colors.pressedColor = new Color(0.85f, 0.85f, 0.85f, 1f);
-                colors.fadeDuration = 0.08f;
-                btn.colors = colors;
-                btn.onClick.AddListener(() =>
-                {
-                    App.Audio.PlaySfx("ui_click");
-                    MechanicPopup.Show(Root, entry);
-                });
+                return;
             }
 
-            x += width + 8f;
-        }
+            var parts = new List<string>();
 
-        private void RebuildBuffs(RectTransform row, BattleUnit unit)
-        {
-            Ui.ClearChildren(row);
-
-            var items = new List<KeyValuePair<string, Color>>();
-
-            // 护盾作为第一枚 chip 混进增益流，不再单独占一行
             if (unit.Shield > 0)
             {
-                items.Add(new KeyValuePair<string, Color>("护盾 " + unit.Shield, Theme.Shield));
+                parts.Add("护盾 " + unit.Shield);
             }
 
-            // 增益按层数统一显示。这里只列增益侧，减益走敌人那一行的 RebuildStatus。
             foreach (var pair in unit.Status)
             {
                 if (pair.Value <= 0 || !Statuses.IsBuff(pair.Key))
@@ -1673,13 +1456,10 @@ namespace Slime.Game
                     continue;
                 }
 
-                items.Add(new KeyValuePair<string, Color>(
-                    Statuses.DisplayName(pair.Key) + "  " + pair.Value, Theme.Gold));
+                parts.Add(Statuses.DisplayName(pair.Key) + " " + pair.Value);
             }
 
-            // 已生效的能力牌。没有这一行，玩家打出「每回合抽 1 张」之后
-            // 场上完全看不到它，只能靠数手牌猜效果有没有在跑。
-            for (int i = 0; i < unit.Powers.Count; i++)
+            for (int i = 0; i < unit.Powers.Count && parts.Count < 8; i++)
             {
                 var power = unit.Powers[i];
                 if (power.Def == null)
@@ -1687,31 +1467,13 @@ namespace Slime.Game
                     continue;
                 }
 
-                items.Add(new KeyValuePair<string, Color>(power.Def.Name, Theme.Mana));
+                parts.Add(power.Def.Name);
             }
 
-            // 流式排布：从左缘起依次摆，超出 380 就换行
-            float x = 0f;
-            float y = 0f;
-            for (int i = 0; i < items.Count && i < 8; i++)
+            string text = string.Join("  ·  ", parts);
+            if (playerBuffsText.text != text)
             {
-                int width = Mathf.Clamp(30 + items[i].Key.Length * 21, 104, 280);
-                if (x > 0f && x + width > 380f)
-                {
-                    x = 0f;
-                    y -= 42f;
-                }
-
-                var chip = Ui.Ticket("Buff", row, 6,
-                    Theme.WithAlpha(Theme.Darken(items[i].Value, 0.72f), 0.92f), Theme.WithAlpha(items[i].Value, 0.6f), 1);
-                Ui.Fixed(chip.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(x, y), new Vector2(width, 36f));
-
-                var label = Ui.Label("BuffText", chip.transform, items[i].Key, 20,
-                    Theme.Lighten(items[i].Value, 0.4f), TextAlignmentOptions.Center);
-                Ui.Stretch(label.rectTransform, 6f, 1f, 6f, 1f);
-
-                x += width + 8f;
+                playerBuffsText.text = text;
             }
         }
 
@@ -2415,6 +2177,13 @@ namespace Slime.Game
 
         public override void Tick(float deltaTime)
         {
+            // 暂停层打开时冻结整场战斗：只驱动暂停层自己的输入与动效。
+            if (pauseMenu != null && pauseMenu.IsOpen)
+            {
+                pauseMenu.Tick();
+                return;
+            }
+
             if (startDelay > 0f)
             {
                 startDelay -= deltaTime;
@@ -2427,6 +2196,16 @@ namespace Slime.Game
                 DrainEvents();
                 RefreshAll();
                 GameApp.I.RunSelfDamage = 0;
+            }
+
+            if (HollowInput.PausePressed)
+            {
+                OpenPause();
+                if (pauseMenu != null && pauseMenu.IsOpen)
+                {
+                    pauseMenu.Tick();
+                    return;
+                }
             }
 
             TickBreathing();
