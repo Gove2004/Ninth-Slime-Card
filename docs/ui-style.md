@@ -161,7 +161,7 @@ HollowUi.PadCardGrid(grid, cards.Count);                    // 必须在填完�
 | `LinkButton` | 仅文字 + 细下划线 | 低权重入口（图鉴、牌库、返回） |
 | 纯文字行 / `TextAction` | 无底、无框，悬停提亮 | 任何列表式选择 |
 
-右下角不放无依托悬浮小字按钮：战斗中「结束回合」是右下锚 `(-64, 344)` 的 320×84 `Ui.Flat` 面板（`Theme.H4` 居中 + 底部 3px 色线）；「暂停 Esc」是独立放在右侧中段的 280×80 `Ui.Flat` 面板（右下锚 `(-64, 616)`、`Theme.Caption`），位于敌方状态区下方并与结束回合保持约 188px 净距，不与主行动紧邻。同屏主 CTA 不超过一个。按钮文字用两字间隔（`确 定`）只在色块按钮与 Ghost 按钮上使用，列表标题照常写。
+右下角不放无依托悬浮小字按钮：战斗中「结束回合」是右下锚 `(-64, 344)` 的 320×84 `Ui.Flat` 面板（`Theme.H4` 居中 + 底部 3px 色线）；「暂停 Esc」固定在**右上角**角落（顶右锚 `(-80, -28)` 的 228×64 `Ui.Flat` 面板，`Theme.Body`，右缘与敌方信息对齐），位于敌方名字上方，与右下角结束回合纵向相隔半屏，互不紧邻也不悬浮在立绘旁。同屏主 CTA 不超过一个。按钮文字用两字间隔（`确 定`）只在色块按钮与 Ghost 按钮上使用，列表标题照常写。
 
 **界面构件一律用 `Ui.Flat`**（`SpriteForge.RoundedRect(radius=0)`）：直角平涂底板，无切角、无浮雕渐变。按钮、二次确认面板、图鉴分组头/详情面板、Toast、机制弹层、教程气泡、开机印章、卡面角签、宝箱插画衬框都走它。`Ui.Ticket`（`SpriteForge.CutPanel`）只保留给卡面本体、费用角签、遭遇卡海报这些实体载体。
 
@@ -183,7 +183,7 @@ HollowUi.PadCardGrid(grid, cards.Count);                    // 必须在填完�
 | `ShopScreen` | 货架为真实卡面，价格用下方纯文字读数；删牌走横向拉伸滚动卡面网格 + 左下取消按钮 |
 | `EventScreen` | 事件正文 + 文字选项行（不可用行无命中） |
 | `RewardOverlay` | 不透明 `BgDeep` 底 + `PickerHeader` 式顶栏 + 1.5 倍候选卡（底边 y=250、间距 76）+ `Tag`（y=182 高 42，宽 200）+ 底部 `Skip`（340×76）；满牌组走替换卡面网格（`(80,152,80,132)` + 左下 600×76 取消） |
-| `BattleScreen` | 手牌扇形（`HandScale=0.95`、`HandBottom=28`、最大宽 1280）居中；右上敌方名 `H4`/意图 `Body`/血 `Body`/520 宽血线/状态 `Caption` 均右锚 `x=-80`；左上玩家血 `H3`/能量 `Body`/增益 `Caption`/召唤物区（y 随教程气泡偏移 244 或 44）；顶部层数/回合 `Caption`、横幅 `Body`；右下「结束回合」面板（底锚 `(-64,344)` 320×84），右侧中段「暂停」面板（底锚 `(-64,616)` 280×80，与结束回合净距 188px） |
+| `BattleScreen` | 手牌扇形（`HandScale=0.95`、`HandBottom=28`、最大宽 1280）居中；右上角「暂停 Esc」面板（顶右锚 `(-80,-28)` 228×64，`Body`），其下敌方名 `H4`(-114)/意图 `Body`(-164)/血 `Body`(-212)/520 宽血线(-260)/状态 `Caption`(-272) 均右锚 `x=-80`；左上玩家血 `H3`/能量 `Body`/增益 `Caption`/召唤物区（y 随教程气泡偏移 244 或 44）；顶部层数/回合 `Caption`、横幅 `Body`；右下「结束回合」面板（底锚 `(-64,344)` 320×84） |
 | `PauseMenuOverlay` | `HollowMenu` 纵向文字菜单（96/68/38）+ 目标 alpha 0.96 的 `BgDeep` 遮罩 |
 | `ResultScreen` / `SettingsScreen` | `HollowMenu` + 文字行；Result 重试 `Theme.Body` 高 44 宽 280 不折行，meta 用 `Micro`；Settings 菜单 84/62/32 |
 | `CodexScreen` | 四页签紧凑单行文案（`NoWrap`、`Theme.Body` 高 44、位置宽 0/376/752/988 分别宽 360/360/220/360）+ 横向拉伸 `TabRule` + 纯文字页签选中态；竖排标题 `NoWrap`；`content` 从顶 82 到底 8 拉伸；卡面网格与分组头统一宽 1664；滚动列表挂 `ViewportRaycastFilter` |

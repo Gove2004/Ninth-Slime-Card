@@ -295,26 +295,27 @@ namespace Slime.Game
             enemyBaseScale = enemyPortrait.rectTransform.localScale;
             enemyBasePos = enemyPortrait.rectTransform.anchoredPosition;
 
-            // 右上：名字 / 意图 / 生命文本 / 生命线 / 状态文本，右锚定吸收超宽横向空间。
+            // 右上：暂停按钮占最右上角（右缘 -80），下方依次是名字 / 意图 / 生命文本 / 生命线 / 状态文本。
+            // 状态区位置与原位接近，避免压到敌人立绘顶部（立绘顶约在屏幕顶向下 320 处）。
             enemyNameLabel = Ui.Label("EnemyName", Root, info.Name, Theme.H4,
                 Theme.WithAlpha(Theme.Paper, 0.95f), TextAlignmentOptions.Right);
             Ui.Fixed(enemyNameLabel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-80f, -40f), new Vector2(560f, 48f));
+                new Vector2(-80f, -114f), new Vector2(560f, 48f));
 
             intentLabel = Ui.Label("EnemyIntent", Root, string.Empty, Theme.Body, Theme.Danger,
                 TextAlignmentOptions.Right);
             Ui.Fixed(intentLabel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-80f, -92f), new Vector2(560f, 46f));
+                new Vector2(-80f, -164f), new Vector2(560f, 46f));
 
             enemyHpText = Ui.Label("EnemyHpText", Root, string.Empty, Theme.Body,
                 Theme.WithAlpha(Theme.Paper, 0.78f), TextAlignmentOptions.Right);
             Ui.Fixed(enemyHpText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-80f, -142f), new Vector2(560f, 44f));
+                new Vector2(-80f, -212f), new Vector2(560f, 44f));
 
             var hpLine = Ui.Solid("EnemyHpLine", Root, Theme.WithAlpha(Theme.Paper, 0.28f));
             hpLine.raycastTarget = false;
             Ui.Fixed(hpLine.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-80f, -196f), new Vector2(520f, 2f));
+                new Vector2(-80f, -260f), new Vector2(520f, 2f));
 
             enemyHpLineFill = Ui.Solid("EnemyHpFill", hpLine.transform, Theme.Hp);
             enemyHpLineFill.raycastTarget = false;
@@ -325,7 +326,7 @@ namespace Slime.Game
                 Theme.WithAlpha(Theme.Paper, 0.88f), TextAlignmentOptions.TopRight);
             enemyStatusText.textWrappingMode = TextWrappingModes.Normal;
             Ui.Fixed(enemyStatusText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-80f, -208f), new Vector2(560f, 88f));
+                new Vector2(-80f, -272f), new Vector2(560f, 88f));
             enemyStatusFade = HollowUi.Group(enemyStatusText.rectTransform, 1f);
         }
 
@@ -613,8 +614,8 @@ namespace Slime.Game
         {
             handRoot = Ui.Node("Hand", Root);
 
-            // 结束回合收在右下手牌扇区上方；暂停放右侧中段敌方状态区下方，
-            // 与结束回合拉开近 190px 净距，避免手机上连点误开暂停。
+            // 结束回合收在右下手牌扇区上方；暂停固定在右上角（见 BuildEnemyHud 上方右缘 -80 处），
+            // 一个右下角一个右上角，纵向往返隔着半屏，不会连点误触。
             var endPanel = Ui.Flat("EndTurn", Root, Theme.WithAlpha(Theme.Ink, 0.80f),
                 Theme.WithAlpha(Theme.Paper, 0.38f), 2, true);
             Ui.Fixed(endPanel.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
@@ -636,16 +637,16 @@ namespace Slime.Game
             endTurnLine.rectTransform.offsetMin = new Vector2(0f, 0f);
             endTurnLine.rectTransform.offsetMax = new Vector2(0f, 3f);
 
-            var pausePanel = Ui.Flat("PauseHint", Root, Theme.WithAlpha(Theme.Ink, 0.68f),
-                Theme.WithAlpha(Theme.Paper, 0.22f), 1, true);
-            Ui.Fixed(pausePanel.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-64f, 616f), new Vector2(280f, 80f));
+            var pausePanel = Ui.Flat("PauseHint", Root, Theme.WithAlpha(Theme.Ink, 0.80f),
+                Theme.WithAlpha(Theme.Paper, 0.32f), 2, true);
+            Ui.Fixed(pausePanel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
+                new Vector2(-80f, -28f), new Vector2(228f, 64f));
             var pBtn = pausePanel.gameObject.AddComponent<Button>();
             pBtn.targetGraphic = pausePanel;
             pBtn.transition = Selectable.Transition.None;
             pBtn.onClick.AddListener(OpenPause);
-            var pLabel = Ui.Label("Label", pausePanel.transform, "暂停  Esc", Theme.Caption,
-                Theme.WithAlpha(Theme.Paper, 0.86f), TextAlignmentOptions.Center);
+            var pLabel = Ui.Label("Label", pausePanel.transform, "暂停  Esc", Theme.Body,
+                Theme.WithAlpha(Theme.Paper, 0.92f), TextAlignmentOptions.Center);
             Ui.Stretch(pLabel.rectTransform, 0f, 0f, 0f, 0f);
 
             emptyHint = Ui.Label("EmptyHand", Root, "手 牌 已 空", Theme.H3,
