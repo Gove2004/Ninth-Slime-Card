@@ -47,6 +47,17 @@ namespace Slime.Game
             return Load("Art/Summons/" + spriteName);
         }
 
+        /// <summary>非战斗遭遇卡海报插画（Art/Node/node_<key>，key 为 event/shop/rest/treasure）。缺图返回 null，由遭遇卡回退大字色块。</summary>
+        public static Sprite Node(string key)
+        {
+            if (string.IsNullOrEmpty(key))
+            {
+                return null;
+            }
+
+            return Load("Art/Node/node_" + key);
+        }
+
         /// <summary>场景背景图，key 对应 Art/Bg 下的图名（如 bg_battle）。取不到返回 null，调用方回退默认背景。</summary>
         public static Sprite Bg(string key)
         {

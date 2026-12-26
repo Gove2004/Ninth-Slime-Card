@@ -1,6 +1,6 @@
 # 美术、音频与资源
 
-> 类型：活文档 ｜ 最后核对：2026-12-25
+> 类型：活文档 ｜ 最后核对：2026-12-26
 > 范围：`Assets/Resources` 资源目录与命名、缺图回退、美术生成管线、程序化图形、背景与节庆表现、音频约定。界面排版见 `ui-style.md`。
 > 代码：`Assets/Scripts/Game/ArtLib.cs`、`SpriteForge.cs`、`Festival.cs`、`GameApp.cs`（背景层）、`.workbuddy/artgen/`
 
@@ -10,6 +10,7 @@
 | --- | --- | --- |
 | `Assets/Resources/Art/Cards/Card_<卡名>.png` | 卡面插画，文件名与 `cards.csv` 的「名称」列一致 | 384×512，索引色 PNG，≤255 不透明色 |
 | `Assets/Resources/Art/Monsters/<sprite>.png` | 敌人立绘，key 为 `EnemyDef.Sprite` | 512×512，索引色 PNG |
+| `Assets/Resources/Art/Node/node_<key>.png` | 非战斗遭遇卡海报插画，key 为 `event` / `shop` / `rest` / `treasure` | 512×450（比例约 1.139:1，对齐遭遇卡海报框），索引色 PNG ≤255 色 |
 | `Assets/Resources/Art/Summons/<sprite>.png` | 召唤物立绘，key 为 `SummonDef.Sprite` | 512×512，索引色 PNG |
 | `Assets/Resources/Art/Char/hero.png` | 主角立绘（仅此一张） | 512×512 |
 | `Assets/Resources/Art/Bg/<key>.png` | 场景背景；默认主城图 `bg_main` 兜底 | 1440×810 或同比例，索引色 PNG |
@@ -21,7 +22,7 @@
 
 - **不存在的素材**：本工程没有 LOGO 图；缺少的素材不要新建占位图，走第 3 节程序化回退。
 - **索引色 PNG 调色板 ≤255 不透明色**（加 1 个透明项）。超了 PLTE 会非法，Unity 报 `Could not create asset ... File could not be read`，整张图加载失败。
-- 新增图片后让 Unity 导入并生成 / 校对 `.meta`（`python .workbuddy/artgen/metas.py <monsters|cards|summons|bg|all>` 可按既有模板写 meta）。
+- 新增图片后让 Unity 导入并生成 / 校对 `.meta`（`python .workbuddy/artgen/metas.py <monsters|cards|summons|bg|nodes|all>` 可按既有模板写 meta）。
 
 ## 2. 读取入口 `ArtLib`
 
@@ -29,6 +30,7 @@
 | --- | --- | --- |
 | `ArtLib.Card(卡名)` | `Art/Cards/Card_<卡名>` | 返回 null，调用方回退程序化卡面 |
 | `ArtLib.Monster(sprite)` | `Art/Monsters/<sprite>` | 返回 null，回退 `SpriteForge.Slime` 等 |
+| `ArtLib.Node(key)` | `Art/Node/node_<key>`（`event`/`shop`/`rest`/`treasure`） | 返回 null，遭遇卡回退彩色块 + 墨色大字 `NodeKinds.Glyph` |
 | `ArtLib.Summon(sprite)` | `Art/Summons/<sprite>` | 返回 null，回退 `SpriteForge.Summon` |
 | `ArtLib.Bg(key)` / `ArtLib.BgMain` | `Art/Bg/<key>` / `Art/Bg/bg_main` | 返回 null，`GameApp.SetBackground` 回退 `bg_main` |
 | `ArtLib.Decor(key)`、`Hero`、`Mana`、`Blood`、`Trophy`、`Score` | 对应目录 | 返回 null，调用方自行程序化 |
@@ -54,8 +56,9 @@ python .workbuddy/artgen/gen.py monsters [--only id1,id2] [--force] [--jobs 3] [
 python .workbuddy/artgen/gen.py cards    [--only 卡名1,卡名2] [--force] [--jobs 3] [--dry]
 python .workbuddy/artgen/gen.py summons  [--only id1,id2] [--force]
 python .workbuddy/artgen/gen.py bg       [--only key1,key2] [--force]
+python .workbuddy/artgen/gen.py nodes    [--only event,shop] [--force]   # 非战斗遭遇卡插画（manifest_nodes.json）
 python .workbuddy/artgen/gen.py hero     [--only a,b] [--pick <候选>]
-python .workbuddy/artgen/metas.py <monsters|cards|summons|bg|all>
+python .workbuddy/artgen/metas.py <monsters|cards|summons|bg|nodes|all>
 ```
 
 - 输出直接写进 `Assets/Resources/Art/` 对应目录；清单在 `manifest_*.json`，提示词与风格约束在 `gen.py` 顶部（厚黑线、平涂赛璐璐、DQ 式 RPG 怪物画风；卡面禁止出现人手/人物/文字/边框）。
@@ -69,7 +72,7 @@ python .workbuddy/artgen/metas.py <monsters|cards|summons|bg|all>
 ### 5.1 背景层（`GameApp.BuildCanvas` / `SetBackground`）
 
 - 层级（自底向上）：`BgFill` → `BgArt` → `BgShadeTop`（顶部竖直渐变压暗）→ `BgShadeBottom` → `GlowA`（斜向椭圆柔光）→ `Vignette`。
-- `BgArt` 的铺法由 `GameApp.FitBackground` 固定为**高度 1080 等比放大、横向溢出居中**，不拉伸变形；背景图按 16:9（1440×810）出图最省事，其他宽高比会靠横向裁切吸收。
+- `BgArt` 的铺法由 `GameApp.FitBackground` 按当前 `Root.rect` 做 **cover 等比铺满**（短边铺满、长边溢出居中，不拉伸变形，画布尺寸变化时在 `Update` 里重算）；背景图按 16:9（1440×810）出图最省事，在 20:9 / 21:9 超宽屏下左右自然延伸不露黑边。
 - 每屏可通过 `Screen` 属性覆盖：`BgKey`（默认 null = 主城）、`BgTint`（叠加色，默认冷调 0.86/0.90/0.92）、`BgShadeScale`（顶部压暗强度 0–1，默认 1）、`BgGlow`（氛围补光，默认 `Accent` 10%）。
 - 背景图已压暗/去掉多余光源（如 `bg_main` 的月亮已修掉），不要再叠全屏圆形遮罩去「补压暗」；需要按屏压暗用 `BgShadeScale` 或在屏内叠 `Veil`。
 

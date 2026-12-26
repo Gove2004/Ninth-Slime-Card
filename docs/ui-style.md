@@ -177,7 +177,7 @@ HollowUi.PadCardGrid(grid, cards.Count);                    // 必须在填完�
 | `HomeScreen` | 背景舞台 + 80pt 标题 + `HollowMenu` 纵向文字菜单（102/72/40）+ 底部 `LinkButton`；版本/版权用 `Theme.Micro`；节庆装饰走 `Festival` |
 | `ModeSelectScreen` | 两行文字选项（01 冒险 / 02 无限年）+ 竖排标题（`NoWrap` 单列），左缘系列色条、大序号、标题、副文、箭头；`Veil` 0.62 + 左侧压暗 |
 | `RunConfirmScreen` | 顶栏 `PickerHeader`；`BuildContinue` 继续局为章节名 + 进度/生命大数字 + 三格小读数 + 两条横向拉伸行动文字行 + 底部返回；`BuildConfigure` 新局为难度三档文字分段 + 横向拉伸起手/禁选值行（读数右锚）+ 朱红覆盖警告 + 560×108 开始按钮 + 右侧返回。行点击进滚动式不透明 Picker（行高 66） |
-| `ChapterScreen` | 三张遭遇卡面海报选一（卡面即内容）；顶部 Tag 框高 38、标题在其下 44 处（高 80），不叠 Tag |
+| `ChapterScreen` | 三张遭遇卡海报选一：上半 61% 海报区——战斗/精英/首领直接放该卡 `EnemyId` 对应敌人立绘（色块衬底，缺图回退 `SpriteForge.Slime`），事件/商人/篝火/宝箱放 `ArtLib.Node` 专属插画（四边留色纸边避开切角；缺图回退 `NodeKinds.Glyph` 大字）；左上角深色半透明 `01/02/03` 序号角签（`Theme.Caption`）；下半 Tag 框高 38、标题在其下 44 处（高 80），不叠 Tag。首领单卡放大居中 |
 | `NodeScreen` / `TreasureScreen` | 展示节点/宝箱与卡面，无选项列表；竖排标题 `NoWrap` |
 | `RestScreen` | 两行文字选项（01 锻造 / 02 休息）+ 锻造卡面网格（相对 body 横向拉伸）+ 底部跳过 Ghost（`Theme.Body` 480×76） |
 | `ShopScreen` | 货架为真实卡面，价格用下方纯文字读数；删牌走横向拉伸滚动卡面网格 + 左下取消按钮 |
