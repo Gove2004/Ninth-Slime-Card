@@ -53,7 +53,7 @@ namespace Slime.Game
 
             var backRt = Ui.Node("BackToMenu", Root);
             Ui.Fixed(backRt, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -701f), new Vector2(768f, 34f));
+                new Vector2(0f, -692f), new Vector2(768f, 52f));
             var backHit = Ui.Solid("Hit", backRt, new Color(1f, 1f, 1f, 0.001f), true);
             Ui.Stretch(backHit.rectTransform, 0f, 0f, 0f, 0f);
             var backBtn = backHit.gameObject.AddComponent<UnityEngine.UI.Button>();
@@ -64,15 +64,15 @@ namespace Slime.Game
                 GoHome();
             });
             backRt.gameObject.AddComponent<HollowPointer>().onEnter = () => SetFocus(0);
-            backLabel = Ui.Label("Label", backRt, "返回主菜单", 26, Theme.Paper, TextAlignmentOptions.Center);
+            backLabel = Ui.Label("Label", backRt, "返回主菜单", Theme.Body, Theme.Paper, TextAlignmentOptions.Center);
             Ui.Stretch(backLabel.rectTransform, 0f, 0f, 0f, 0f);
             var backGroup = HollowUi.Group(backRt, 0f);
             HollowUi.FadeGroup(backGroup, 0f, 1f, 0.30f, 0.15f);
-            bindings.Add(HollowUi.Top(backRt, 701f, 34f, 0f, true, 0f, false, backLabel, 26));
+            bindings.Add(HollowUi.Top(backRt, 692f, 52f, 0f, true, 0f, false, backLabel, Theme.Body));
 
             var retryRt = Ui.Node("RetryEntry", Root);
             Ui.Fixed(retryRt, new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(64f, 18f), new Vector2(240f, 20f));
+                new Vector2(64f, 18f), new Vector2(280f, 44f));
             var retryHit = Ui.Solid("Hit", retryRt, new Color(1f, 1f, 1f, 0.001f), true);
             Ui.Stretch(retryHit.rectTransform, 0f, 0f, 0f, 0f);
             var retryBtn = retryHit.gameObject.AddComponent<UnityEngine.UI.Button>();
@@ -83,15 +83,15 @@ namespace Slime.Game
                 Restart();
             });
             retryRt.gameObject.AddComponent<HollowPointer>().onEnter = () => SetFocus(1);
-            retryLabel = Ui.Label("Label", retryRt, "再启旅程", 16, Theme.WithAlpha(Theme.Paper, 0.40f),
+            retryLabel = Ui.Label("Label", retryRt, "再启旅程", Theme.Body, Theme.WithAlpha(Theme.Paper, 0.78f),
                 TextAlignmentOptions.Left);
             Ui.Stretch(retryLabel.rectTransform, 0f, 0f, 0f, 0f);
             var retryGroup = HollowUi.Group(retryRt, 0f);
             HollowUi.FadeGroup(retryGroup, 0f, 1f, 0.30f, 0.25f);
-            bindings.Add(HollowUi.Bottom(retryRt, 18f, 20f, 240f, true, 64f, retryLabel, 16));
+            bindings.Add(HollowUi.Bottom(retryRt, 18f, 44f, 280f, true, 64f, retryLabel, Theme.Body));
 
             string metaText = BuildMetaText();
-            var meta = Ui.Label("CornerMeta", Root, metaText, 16,
+            var meta = Ui.Label("CornerMeta", Root, metaText, Theme.Micro,
                 Theme.WithAlpha(Theme.Paper, 0.40f), TextAlignmentOptions.Right);
             meta.textWrappingMode = TextWrappingModes.NoWrap;
             meta.lineSpacing = 2f;
@@ -99,7 +99,7 @@ namespace Slime.Game
                 new Vector2(-64f, 8f), new Vector2(640f, 46f));
             var metaGroup = HollowUi.Group(meta.rectTransform, 0f);
             HollowUi.FadeGroup(metaGroup, 0f, 1f, 0.30f, 0.25f);
-            bindings.Add(HollowUi.Bottom(meta.rectTransform, 8f, 46f, 640f, false, 64f, meta, 16));
+            bindings.Add(HollowUi.Bottom(meta.rectTransform, 10f, 52f, 680f, false, 64f, meta, Theme.Micro));
 
             SetFocus(0, false);
             HollowUi.Bind(Root, bindings);

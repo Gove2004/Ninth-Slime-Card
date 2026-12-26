@@ -14,8 +14,8 @@ namespace Slime.Game
     /// </summary>
     public sealed class RewardOverlay
     {
-        private const float CardScale = 1.15f;
-        private const float CardGap = 48f;
+        private const float CardScale = 1.5f;
+        private const float CardGap = 76f;
 
         private readonly BattleSession session;
         private readonly System.Action onDone;
@@ -50,23 +50,29 @@ namespace Slime.Game
         {
             root = Ui.Node("RewardOverlay", host);
 
-            // 压暗章节屏并挡住它的点击：弹层期间底层不参与交互。
-            // 章节屏左侧是纸白竖排标题，压得不够深会从标题后面透出来抢字。
-            Ui.Solid("Dim", root, new Color(0f, 0f, 0f, 0.97f), true);
+            // 不透明底挡住章节屏，避免底层标题与候选卡文字叠影。
+            Ui.Solid("Dim", root, Theme.BgDeep, true);
 
-            // 左上标题轴：朱红竖条 + 一行大字，不再用居中横幅
             headMark = Ui.Solid("HeadMark", root, Theme.Seal);
             headMark.raycastTarget = false;
             Ui.Fixed(headMark.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(96f, -70f), new Vector2(6f, 52f));
+                new Vector2(HollowUi.PickerLeft, -50f), new Vector2(6f, 52f));
 
-            headline = Ui.Label("Headline", root, string.Empty, 50, Theme.Paper, TextAlignmentOptions.Left);
+            headline = Ui.Label("Headline", root, string.Empty, Theme.H2, Theme.Paper, TextAlignmentOptions.Left);
             headline.characterSpacing = 4f;
             Ui.Fixed(headline.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(124f, -64f), new Vector2(1200f, 64f));
+                new Vector2(HollowUi.PickerLeft + 24f, -44f), new Vector2(1400f, 64f));
+
+            var rule = Ui.Solid("Rule", root, Theme.WithAlpha(Theme.Paper, 0.18f));
+            rule.raycastTarget = false;
+            rule.rectTransform.anchorMin = new Vector2(0f, 1f);
+            rule.rectTransform.anchorMax = new Vector2(1f, 1f);
+            rule.rectTransform.pivot = new Vector2(0f, 1f);
+            rule.rectTransform.offsetMin = new Vector2(HollowUi.PickerLeft, -125f);
+            rule.rectTransform.offsetMax = new Vector2(-HollowUi.PickerLeft, -123.5f);
 
             content = Ui.Node("Content", root);
-            Ui.Stretch(content, 0f, 184f, 0f, 110f);
+            Ui.Stretch(content, 0f, 150f, 0f, 0f);
 
             Render();
         }
@@ -112,10 +118,8 @@ namespace Slime.Game
             {
                 var def = list[i];
                 var view = CardView.Create(content, def, v => Take(v.Def));
-                // 260 是卡片的**底边**：Ui.Fixed 的坐标是 pivot 位置，而 pivot 跟着 anchor
-                // 走（这里锚在内容区底边）。卡高 312×1.15≈359，所以卡面落在 260~619，
-                // 下面 260px 留给「角色标签 + 适配提示 + 跳过」。
-                view.SetPosition(new Vector2(left + step * i, 260f), 0f, CardScale);
+                // 250 是卡片底边（锚在内容区底边），下方留给角色标签与跳过按钮。
+                view.SetPosition(new Vector2(left + step * i, 250f), 0f, CardScale);
                 choices.Add(view);
 
                 // 逐张发牌：错峰弹入 + 把初始倾角抹平，比整排"啪"地出现像发牌
@@ -139,9 +143,8 @@ namespace Slime.Game
             }
 
             var skip = Ui.GhostButton("Skip", content, TotalRounds > 1 ? "放 弃 剩 余 奖 励" : "跳 过", Theme.Body, Skip);
-            // 让开卡下三行提示的地盘（提示块最矮也会落到 y=88），同时把底部那段空地收一收
             Ui.Fixed(skip.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, -16f), new Vector2(300f, 62f));
+                new Vector2(0f, 58f), new Vector2(340f, 76f));
             skipButton = skip.gameObject;
         }
 
@@ -155,16 +158,15 @@ namespace Slime.Game
                 : role == CardRole.Conditional ? Theme.SeriesThunder
                 : Theme.TextFaint;
 
-            // 卡片底边在 y=260（见上面 SetPosition 的注释）。角色标签是卡片下方一行纯文字，
-            // 占 [200, 238]，与卡面留 22px —— 再靠上去就会被卡面下缘的深色描边吃掉上半截。
-            const float TagBottom = 200f;
-            const float TagHeight = 38f;
+            // 角色标签占 [182, 224]，上接卡底 250、下离跳过按钮顶 134 各留余量。
+            const float TagBottom = 182f;
+            const float TagHeight = 42f;
             var label = Ui.Label("Role" + def.Id, parent, CardRoles.RoleName(role), Theme.Caption,
                 role == CardRole.Plain ? Theme.TextFaint : Theme.Lighten(roleColor, 0.3f),
                 TextAlignmentOptions.Center);
             label.characterSpacing = 2f;
             Ui.Fixed(label.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(x, TagBottom), new Vector2(160f, TagHeight));
+                new Vector2(x, TagBottom), new Vector2(200f, TagHeight));
             hintNodes.Add(label.gameObject);
         }
 
@@ -242,8 +244,7 @@ namespace Slime.Game
 
             RectTransform listContent;
             var scroll = Ui.VerticalScroll("List", overlay.transform, out listContent);
-            Ui.Fixed(scroll.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(HollowUi.PickerLeft, -152f), new Vector2(HollowUi.PickerWidth, 780f));
+            Ui.Stretch(scroll.GetComponent<RectTransform>(), HollowUi.PickerLeft, 152f, HollowUi.PickerLeft, 132f);
 
             var director = GameApp.I.Director;
             var composition = director.DeckComposition();
@@ -318,7 +319,7 @@ namespace Slime.Game
                     Render();
                 });
             Ui.Fixed(cancel.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(HollowUi.PickerLeft, 34f), new Vector2(520f, 62f));
+                new Vector2(HollowUi.PickerLeft, 32f), new Vector2(600f, 76f));
         }
 
         /// <summary>奖励流程收尾：先撤弹层，再让宿主章节屏接手（推进层并刷新）。</summary>

@@ -33,6 +33,7 @@ namespace Slime.Game
 
             // 竖排书名：逐字换行、左缘对齐，像印在书脊上
             var title = Ui.Label("Title", Root, Ui.Vert("第九张史莱姆牌"), 72, Theme.Paper, TextAlignmentOptions.Top);
+            title.textWrappingMode = TextWrappingModes.NoWrap;
             title.lineSpacing = -14f;
             Ui.Outline(title.gameObject, new Color(0.02f, 0.03f, 0.04f, 0.8f), 2.5f);
             Ui.Fixed(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
@@ -50,11 +51,11 @@ namespace Slime.Game
             Tween.PopIn(seal.rectTransform, 0.35f, 0.6f, 0.26f);
 
             // 书脊下端的小字标：纯编号与拉丁名，补足印刷品的版记感
-            var imprint = Ui.Label("Imprint", Root, "NO.09  /  NINTH SLIME CARD", 20,
+            var imprint = Ui.Label("Imprint", Root, "NO.09  /  NINTH SLIME CARD", Theme.Micro,
                 Theme.WithAlpha(Theme.Paper, 0.58f), TextAlignmentOptions.Left);
             imprint.characterSpacing = 5f;
             Ui.Fixed(imprint.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(116f, 96f), new Vector2(760f, 28f));
+                new Vector2(116f, 94f), new Vector2(760f, 34f));
             Tween.FadeIn(imprint, 0.4f, 0.6f);
 
             // 底边通栏细线：0.55s 起从左向右充能，smoothstep 前快后稳

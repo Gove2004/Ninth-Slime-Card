@@ -41,22 +41,22 @@ namespace Slime.Game
                 new Vector2(0f, -344f), new Vector2(768f, 90f));
             bindings.Add(HollowUi.Top(title.rectTransform, 344f, 90f, 0f, true, 0f, false, title, 72));
 
-            menu = new HollowMenu(root, "MenuList", 70f, 34f, 26);
+            menu = new HollowMenu(root, "MenuList", 96f, 68f, 38);
             Ui.Fixed(menu.Root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -596f), new Vector2(768f, 244f));
+                new Vector2(0f, -590f), new Vector2(768f, 360f));
             menuGroup = HollowUi.Group(menu.Root, 0f);
             menu.Add("继续游戏", Close);
             menu.Add("设置", onSettings);
             menu.Add("返回主菜单", onHome);
             menu.Add("认输", onSurrender);
             menu.Select(0, false);
-            bindings.Add(HollowUi.Top(menu.Root, 596f, 244f));
+            bindings.Add(HollowUi.Top(menu.Root, 590f, 360f));
 
-            var version = Ui.Label("CornerRight", root, "v7.0.0", 16,
-                Theme.WithAlpha(Theme.Paper, 0.40f), TextAlignmentOptions.Right);
+            var version = Ui.Label("CornerRight", root, "v7.0.0", Theme.Micro,
+                Theme.WithAlpha(Theme.Paper, 0.52f), TextAlignmentOptions.Right);
             Ui.Fixed(version.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-64f, 18f), new Vector2(240f, 20f));
-            bindings.Add(HollowUi.Bottom(version.rectTransform, 18f, 20f, 240f, false, 64f, version, 16));
+                new Vector2(-64f, 20f), new Vector2(260f, 34f));
+            bindings.Add(HollowUi.Bottom(version.rectTransform, 20f, 34f, 260f, false, 64f, version, Theme.Micro));
 
             HollowUi.Bind(root, bindings);
             root.gameObject.SetActive(false);
@@ -78,7 +78,7 @@ namespace Slime.Game
             menu.Select(0, false);
 
             veil.color = Theme.WithAlpha(Theme.BgDeep, 0f);
-            Tween.FadeIn(veil, 0.20f, 0f, 0f, 0.93f);
+            Tween.FadeIn(veil, 0.20f, 0f, 0f, 0.96f);
             titleGroup.alpha = 0f;
             HollowUi.FadeGroup(titleGroup, 0f, 1f, 0.25f);
             menuGroup.alpha = 0f;

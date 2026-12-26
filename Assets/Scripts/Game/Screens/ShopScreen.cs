@@ -265,8 +265,7 @@ namespace Slime.Game
 
             RectTransform listContent;
             var scroll = Ui.VerticalScroll("List", overlay.transform, out listContent);
-            Ui.Fixed(scroll.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(HollowUi.PickerLeft, -152f), new Vector2(HollowUi.PickerWidth, 780f));
+            Ui.Stretch(scroll.GetComponent<RectTransform>(), HollowUi.PickerLeft, 152f, HollowUi.PickerLeft, 132f);
 
             // 同名牌合成一格：展示牌组里已升级最高的那张，角标写持有张数
             var composition = App.Director.DeckComposition();
@@ -335,13 +334,13 @@ namespace Slime.Game
 
             HollowUi.PadCardGrid(grid, samples.Count);
 
-            var cancel = Ui.GhostButton("Cancel", overlay.transform, "取 消", Theme.H3, () =>
+            var cancel = Ui.GhostButton("Cancel", overlay.transform, "取 消", Theme.Body, () =>
             {
                 App.Audio.PlaySfx("ui_back");
                 Object.Destroy(overlay.gameObject);
             });
             Ui.Fixed(cancel.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(HollowUi.PickerLeft, 34f), new Vector2(200f, 62f));
+                new Vector2(HollowUi.PickerLeft, 32f), new Vector2(280f, 76f));
         }
     }
 }

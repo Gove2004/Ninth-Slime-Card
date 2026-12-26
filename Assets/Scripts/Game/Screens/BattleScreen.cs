@@ -15,17 +15,11 @@ namespace Slime.Game
     /// </summary>
     public sealed class BattleScreen : Screen, ICardDragHost
     {
-        // 画布按 1920x1080 设计，实际安全范围 x∈[-920,920]、y∈[-500,500]。
-        // 手牌锚在屏幕下沿（CardView.SetPosition 用 bottom-center 锚点），
-        // 因此这里的 y 是"底边探出屏幕多少"——正数留白、负数代表整体露在画面内。
-        // 卡高 312×0.82≈256。底边探出 6px 时，卡面底部的描述行会一起被切掉——
-        // 描述恰恰是玩家决定打哪张牌的唯一依据，必须完整落在画面内，所以底边留 34。
-        private const float HandBottom = 34f;
-        private const float HandMaxWidth = 980f;
-        // 卡面 216×312，0.82 缩放后 177×256。5 张满排需要 5×183=915 < 980，
-        // 所以常见手牌数下牌与牌之间完全不重叠，描述文字才读得清。
-        // 之前 0.9 缩放 + 172 间距，每张被压掉 22px，正好吃掉右半边的描述。
-        private const float HandScale = 0.82f;
+        // 手牌锚在屏幕下沿（bottom-center 锚点），HandBottom 是卡底留白，保证描述完整可见。
+        // 5 张以内给满间距不叠压，超过 5 张才按 HandMaxWidth 逐步收窄叠压。
+        private const float HandBottom = 28f;
+        private const float HandMaxWidth = 1280f;
+        private const float HandScale = 0.95f;
         private const float HandCenterX = 0f;
         private const float HandHoverLift = 16f;   // 指针悬停时抬高多少
 
@@ -33,17 +27,14 @@ namespace Slime.Game
         private const float TopInset = 40f;
 
         // ---- 对峙舞台：玩家居左、敌人居右，同一水平线，信息列收在各自立绘正下方 ----
-        private const float StageX = 450f;         // 双方中轴（玩家 -StageX / 敌人 +StageX）
-        private const float PortraitY = 150f;
-        private const float PortraitSize = 280f;
-        private const float NameY = -24f;          // 立绘名字基线（双方同构）
-        private const float HpY = -68f;
-        private const float StatusY = -108f;       // 状态 chips / 增益流式区顶缘
-        private const float HpBarW = 380f;
+        private const float PortraitY = 92f;
+        private const float PortraitSize = 256f;
+        // 双方中轴随逻辑宽度外扩，吸收超宽屏多出的横向空间。
+        private float StageX { get { return Mathf.Clamp(Root.rect.width * 0.26f, 450f, 620f); } }
 
         // ---- 出牌释放区：屏幕中段一整条「牌桌」，拖到这里松手才算打出 ----
         private const float ZoneY = -160f;
-        private const float ZoneW = 1180f;
+        private const float ZoneW = 1040f;
         private const float ZoneH = 124f;
         private const float ZoneSlack = 26f;       // 判定放宽，别让手抖毁掉一次出牌
 
@@ -304,37 +295,37 @@ namespace Slime.Game
             enemyBaseScale = enemyPortrait.rectTransform.localScale;
             enemyBasePos = enemyPortrait.rectTransform.anchoredPosition;
 
-            // 右上：名字 / 意图 / 生命文本 / 1px 生命线 / 状态文本，纯纵向无容器
-            enemyNameLabel = Ui.Label("EnemyName", Root, info.Name, 18,
-                Theme.WithAlpha(Theme.Paper, 0.90f), TextAlignmentOptions.Right);
+            // 右上：名字 / 意图 / 生命文本 / 生命线 / 状态文本，右锚定吸收超宽横向空间。
+            enemyNameLabel = Ui.Label("EnemyName", Root, info.Name, Theme.H4,
+                Theme.WithAlpha(Theme.Paper, 0.95f), TextAlignmentOptions.Right);
             Ui.Fixed(enemyNameLabel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-64f, -56f), new Vector2(420f, 24f));
+                new Vector2(-80f, -40f), new Vector2(560f, 48f));
 
-            intentLabel = Ui.Label("EnemyIntent", Root, string.Empty, 16, Theme.Danger,
+            intentLabel = Ui.Label("EnemyIntent", Root, string.Empty, Theme.Body, Theme.Danger,
                 TextAlignmentOptions.Right);
             Ui.Fixed(intentLabel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-64f, -84f), new Vector2(420f, 20f));
+                new Vector2(-80f, -92f), new Vector2(560f, 46f));
 
-            enemyHpText = Ui.Label("EnemyHpText", Root, string.Empty, 16,
-                Theme.WithAlpha(Theme.Paper, 0.70f), TextAlignmentOptions.Right);
+            enemyHpText = Ui.Label("EnemyHpText", Root, string.Empty, Theme.Body,
+                Theme.WithAlpha(Theme.Paper, 0.78f), TextAlignmentOptions.Right);
             Ui.Fixed(enemyHpText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-64f, -108f), new Vector2(420f, 20f));
+                new Vector2(-80f, -142f), new Vector2(560f, 44f));
 
-            var hpLine = Ui.Solid("EnemyHpLine", Root, Theme.WithAlpha(Theme.Paper, 0.25f));
+            var hpLine = Ui.Solid("EnemyHpLine", Root, Theme.WithAlpha(Theme.Paper, 0.28f));
             hpLine.raycastTarget = false;
             Ui.Fixed(hpLine.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-64f, -132f), new Vector2(420f, 1f));
+                new Vector2(-80f, -196f), new Vector2(520f, 2f));
 
             enemyHpLineFill = Ui.Solid("EnemyHpFill", hpLine.transform, Theme.Hp);
             enemyHpLineFill.raycastTarget = false;
             Ui.Fixed(enemyHpLineFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                Vector2.zero, new Vector2(420f, 1f));
+                Vector2.zero, new Vector2(520f, 2f));
 
-            enemyStatusText = Ui.Label("EnemyStatus", Root, string.Empty, 16,
-                Theme.WithAlpha(Theme.Paper, 0.85f), TextAlignmentOptions.TopRight);
+            enemyStatusText = Ui.Label("EnemyStatus", Root, string.Empty, Theme.Caption,
+                Theme.WithAlpha(Theme.Paper, 0.88f), TextAlignmentOptions.TopRight);
             enemyStatusText.textWrappingMode = TextWrappingModes.Normal;
             Ui.Fixed(enemyStatusText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-64f, -140f), new Vector2(420f, 44f));
+                new Vector2(-80f, -208f), new Vector2(560f, 88f));
             enemyStatusFade = HollowUi.Group(enemyStatusText.rectTransform, 1f);
         }
 
@@ -344,7 +335,7 @@ namespace Slime.Game
             float pct = e.HealthPercent;
 
             Ui.Fixed(enemyHpLineFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                Vector2.zero, new Vector2(Mathf.Max(0f, 420f * pct), 1f));
+                Vector2.zero, new Vector2(Mathf.Max(0f, 520f * pct), 2f));
             enemyHpLineFill.color = Color.Lerp(Theme.Danger, Theme.Hp, pct);
 
             enemyHpText.text = "生命 " + e.Hp + " / " + e.HpMax;
@@ -392,31 +383,31 @@ namespace Slime.Game
 
         private void BuildTopBar()
         {
-            stageLabel = Ui.Label("StageName", Root, string.Empty, 16,
-                Theme.WithAlpha(Theme.Paper, 0.55f), TextAlignmentOptions.Center);
+            stageLabel = Ui.Label("StageName", Root, string.Empty, Theme.Caption,
+                Theme.WithAlpha(Theme.Paper, 0.72f), TextAlignmentOptions.Center);
             Ui.Fixed(stageLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -44f), new Vector2(600f, 20f));
+                new Vector2(0f, -36f), new Vector2(680f, 38f));
 
-            turnLabel = Ui.Label("Turn", Root, string.Empty, 16,
-                Theme.WithAlpha(Theme.Paper, 0.55f), TextAlignmentOptions.Center);
+            turnLabel = Ui.Label("Turn", Root, string.Empty, Theme.Caption,
+                Theme.WithAlpha(Theme.Paper, 0.72f), TextAlignmentOptions.Center);
             Ui.Fixed(turnLabel.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -68f), new Vector2(600f, 20f));
+                new Vector2(0f, -78f), new Vector2(680f, 38f));
 
-            banner = Ui.Label("Banner", Root, string.Empty, 16,
+            banner = Ui.Label("Banner", Root, string.Empty, Theme.Body,
                 Theme.WithAlpha(Theme.TextDim, 0f), TextAlignmentOptions.Center);
             Ui.Fixed(banner.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -94f), new Vector2(760f, 24f));
+                new Vector2(0f, -122f), new Vector2(860f, 44f));
 
-            drawPileCount = BuildPileLabel("抽牌", 52f);
-            discardPileCount = BuildPileLabel("弃牌", 28f);
+            drawPileCount = BuildPileLabel("抽牌", 86f);
+            discardPileCount = BuildPileLabel("弃牌", 34f);
         }
 
         private TextMeshProUGUI BuildPileLabel(string caption, float bottom)
         {
-            var label = Ui.Label("Pile" + caption, Root, caption + " 0", 16,
-                Theme.WithAlpha(Theme.Paper, 0.55f), TextAlignmentOptions.Left);
+            var label = Ui.Label("Pile" + caption, Root, caption + " 0", Theme.Caption,
+                Theme.WithAlpha(Theme.Paper, 0.72f), TextAlignmentOptions.Left);
             Ui.Fixed(label.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(64f, bottom), new Vector2(240f, 20f));
+                new Vector2(36f, bottom), new Vector2(170f, 38f));
             return label;
         }
 
@@ -455,44 +446,44 @@ namespace Slime.Game
             Ui.Fixed(shadow.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(-StageX, PortraitY - PortraitSize * 0.5f - 16f), new Vector2(250f, 54f));
 
-            // 左上：生命 / 能量 / 增益 / 召唤，纯文本 + 1px 线，无面板。
+            // 左上：生命 / 能量 / 增益 / 召唤，纯文本 + 细线。
             // 教程里 Gove 气泡占住左上角，生命与能量整块下移到气泡下方，增益行不显示。
-            float top = lesson != null ? 244f : 56f;
-            playerHpText = Ui.Label("HpText", Root, string.Empty, 20,
-                Theme.WithAlpha(Theme.Paper, 0.85f), TextAlignmentOptions.Left);
+            float top = lesson != null ? 244f : 44f;
+            playerHpText = Ui.Label("HpText", Root, string.Empty, Theme.H3,
+                Theme.WithAlpha(Theme.Paper, 0.92f), TextAlignmentOptions.Left);
             Ui.Fixed(playerHpText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(64f, -top), new Vector2(240f, 26f));
+                new Vector2(64f, -top), new Vector2(360f, 52f));
 
-            var hpLine = Ui.Solid("HpLine", Root, Theme.WithAlpha(Theme.Paper, 0.25f));
+            var hpLine = Ui.Solid("HpLine", Root, Theme.WithAlpha(Theme.Paper, 0.28f));
             hpLine.raycastTarget = false;
             Ui.Fixed(hpLine.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(64f, -(top + 32f)), new Vector2(240f, 1f));
+                new Vector2(64f, -(top + 62f)), new Vector2(360f, 2f));
 
             playerHpLineFill = Ui.Solid("HpFill", hpLine.transform, Theme.Hp);
             playerHpLineFill.raycastTarget = false;
             Ui.Fixed(playerHpLineFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                Vector2.zero, new Vector2(240f, 1f));
+                Vector2.zero, new Vector2(360f, 2f));
 
-            energyText = Ui.Label("EnergyText", Root, string.Empty, 16,
-                Theme.WithAlpha(Theme.Paper, 0.70f), TextAlignmentOptions.Left);
+            energyText = Ui.Label("EnergyText", Root, string.Empty, Theme.Body,
+                Theme.WithAlpha(Theme.Paper, 0.80f), TextAlignmentOptions.Left);
             Ui.Fixed(energyText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(64f, -(top + 46f)), new Vector2(240f, 20f));
+                new Vector2(64f, -(top + 74f)), new Vector2(360f, 44f));
 
-            var energyLine = Ui.Solid("EnergyLine", Root, Theme.WithAlpha(Theme.Paper, 0.25f));
+            var energyLine = Ui.Solid("EnergyLine", Root, Theme.WithAlpha(Theme.Paper, 0.28f));
             energyLine.raycastTarget = false;
             Ui.Fixed(energyLine.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(64f, -(top + 70f)), new Vector2(240f, 1f));
+                new Vector2(64f, -(top + 128f)), new Vector2(360f, 2f));
 
             energyLineFill = Ui.Solid("EnergyFill", energyLine.transform, Theme.Mana);
             energyLineFill.raycastTarget = false;
             Ui.Fixed(energyLineFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                Vector2.zero, new Vector2(240f, 1f));
+                Vector2.zero, new Vector2(360f, 2f));
 
-            playerBuffsText = Ui.Label("PlayerBuffs", Root, string.Empty, 16,
-                Theme.WithAlpha(Theme.Paper, 0.85f), TextAlignmentOptions.TopLeft);
+            playerBuffsText = Ui.Label("PlayerBuffs", Root, string.Empty, Theme.Caption,
+                Theme.WithAlpha(Theme.Paper, 0.88f), TextAlignmentOptions.TopLeft);
             playerBuffsText.textWrappingMode = TextWrappingModes.Normal;
             Ui.Fixed(playerBuffsText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(64f, -138f), new Vector2(420f, 44f));
+                new Vector2(64f, -(top + 140f)), new Vector2(460f, 70f));
             playerBuffsFade = HollowUi.Group(playerBuffsText.rectTransform, 1f);
             if (lesson != null)
             {
@@ -502,18 +493,18 @@ namespace Slime.Game
             // 召唤行：立绘小像 + 文本，整行共用一个淡入淡出组。
             summonRoot = Ui.Node("Summon", Root);
             Ui.Fixed(summonRoot, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(64f, -180f), new Vector2(420f, 60f));
+                new Vector2(64f, -(top + 212f)), new Vector2(460f, 60f));
 
             summonIcon = Ui.Panel("Icon", summonRoot, null, Color.white);
             summonIcon.raycastTarget = false;
             summonIcon.preserveAspect = true;
             Ui.Fixed(summonIcon.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(0f, 0f), new Vector2(60f, 60f));
+                new Vector2(0f, 0f), new Vector2(54f, 54f));
 
-            summonText = Ui.Label("Text", summonRoot, string.Empty, 16,
-                Theme.WithAlpha(Theme.Paper, 0.85f), TextAlignmentOptions.Left);
+            summonText = Ui.Label("Text", summonRoot, string.Empty, Theme.Caption,
+                Theme.WithAlpha(Theme.Paper, 0.88f), TextAlignmentOptions.Left);
             Ui.Fixed(summonText.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(70f, 0f), new Vector2(350f, 24f));
+                new Vector2(64f, 0f), new Vector2(390f, 38f));
             summonFade = HollowUi.Group(summonRoot, 0f);
             summonRoot.gameObject.SetActive(false);
         }
@@ -601,13 +592,13 @@ namespace Slime.Game
             var p = session.Player;
 
             Ui.Fixed(playerHpLineFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                Vector2.zero, new Vector2(Mathf.Max(0f, 240f * p.HealthPercent), 1f));
+                Vector2.zero, new Vector2(Mathf.Max(0f, 360f * p.HealthPercent), 2f));
             playerHpLineFill.color = Color.Lerp(Theme.Danger, Theme.Hp, p.HealthPercent);
             playerHpText.text = "生命 " + p.Hp + " / " + p.HpMax;
 
             float energyPct = p.EnergyMax > 0 ? Mathf.Clamp01((float)p.Energy / p.EnergyMax) : 0f;
             Ui.Fixed(energyLineFill.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                Vector2.zero, new Vector2(Mathf.Max(0f, 240f * energyPct), 1f));
+                Vector2.zero, new Vector2(Mathf.Max(0f, 360f * energyPct), 2f));
             energyText.text = "能量 " + p.Energy + " / " + p.EnergyMax;
 
             RebuildBuffs(p);
@@ -622,38 +613,38 @@ namespace Slime.Game
         {
             handRoot = Ui.Node("Hand", Root);
 
-            // 结束回合：右下角纯文字 + 1px 线，无按钮壳
-            var endRt = Ui.Node("EndTurn", Root);
-            Ui.Fixed(endRt, new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-64f, 48f), new Vector2(240f, 40f));
-            var endHit = Ui.Solid("Hit", endRt, new Color(1f, 1f, 1f, 0.001f), true);
-            Ui.Stretch(endHit.rectTransform, 0f, 0f, 0f, 0f);
-            endTurnButton = endHit.gameObject.AddComponent<Button>();
+            // 结束回合与暂停收在右侧手牌扇区上方：既不压手牌，拇指抬手即点。
+            var endPanel = Ui.Flat("EndTurn", Root, Theme.WithAlpha(Theme.Ink, 0.80f),
+                Theme.WithAlpha(Theme.Paper, 0.38f), 2, true);
+            Ui.Fixed(endPanel.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
+                new Vector2(-64f, 344f), new Vector2(320f, 84f));
+            endTurnButton = endPanel.gameObject.AddComponent<Button>();
+            endTurnButton.targetGraphic = endPanel;
             endTurnButton.transition = Selectable.Transition.None;
             endTurnButton.onClick.AddListener(OnEndTurnClicked);
 
-            endTurnLabel = Ui.Label("EndTurnLabel", endRt, "结束回合", 26,
-                Theme.Paper, TextAlignmentOptions.Right);
-            Ui.Stretch(endTurnLabel.rectTransform, 0f, 0f, 0f, 6f);
+            endTurnLabel = Ui.Label("EndTurnLabel", endPanel.transform, "结束回合", Theme.H4,
+                Theme.Paper, TextAlignmentOptions.Center);
+            Ui.Stretch(endTurnLabel.rectTransform, 0f, 0f, 0f, 4f);
 
-            endTurnLine = Ui.Solid("EndTurnLine", endRt, Theme.Paper);
+            endTurnLine = Ui.Solid("EndTurnLine", endPanel.transform, Theme.Paper);
             endTurnLine.raycastTarget = false;
             endTurnLine.rectTransform.anchorMin = new Vector2(0f, 0f);
             endTurnLine.rectTransform.anchorMax = new Vector2(1f, 0f);
             endTurnLine.rectTransform.pivot = new Vector2(0.5f, 0f);
             endTurnLine.rectTransform.offsetMin = new Vector2(0f, 0f);
-            endTurnLine.rectTransform.offsetMax = new Vector2(0f, 1f);
+            endTurnLine.rectTransform.offsetMax = new Vector2(0f, 3f);
 
-            var pauseRt = Ui.Node("PauseHint", Root);
-            Ui.Fixed(pauseRt, new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-64f, 94f), new Vector2(240f, 20f));
-            var pHit = Ui.Solid("Hit", pauseRt, new Color(1f, 1f, 1f, 0.001f), true);
-            Ui.Stretch(pHit.rectTransform, 0f, 0f, 0f, 0f);
-            var pBtn = pHit.gameObject.AddComponent<Button>();
+            var pausePanel = Ui.Flat("PauseHint", Root, Theme.WithAlpha(Theme.Ink, 0.68f),
+                Theme.WithAlpha(Theme.Paper, 0.22f), 1, true);
+            Ui.Fixed(pausePanel.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
+                new Vector2(-64f, 440f), new Vector2(320f, 58f));
+            var pBtn = pausePanel.gameObject.AddComponent<Button>();
+            pBtn.targetGraphic = pausePanel;
             pBtn.transition = Selectable.Transition.None;
             pBtn.onClick.AddListener(OpenPause);
-            var pLabel = Ui.Label("Label", pauseRt, "暂停  Esc", 16,
-                Theme.WithAlpha(Theme.Paper, 0.40f), TextAlignmentOptions.Right);
+            var pLabel = Ui.Label("Label", pausePanel.transform, "暂停  Esc", Theme.Caption,
+                Theme.WithAlpha(Theme.Paper, 0.86f), TextAlignmentOptions.Center);
             Ui.Stretch(pLabel.rectTransform, 0f, 0f, 0f, 0f);
 
             emptyHint = Ui.Label("EmptyHand", Root, "手 牌 已 空", Theme.H3,
@@ -681,7 +672,7 @@ namespace Slime.Game
             Ui.Fixed(dropZoneLine.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, 10f), new Vector2(ZoneW, 1f));
 
-            dropZoneLabel = Ui.Label("ZoneLabel", dropZone, "拖 到 此 处 打 出", 26,
+            dropZoneLabel = Ui.Label("ZoneLabel", dropZone, "拖 到 此 处 打 出", Theme.H4,
                 Theme.Paper, TextAlignmentOptions.Center);
             Ui.Fixed(dropZoneLabel.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
                 new Vector2(0f, -20f), new Vector2(ZoneW - 80f, 40f));
@@ -1387,10 +1378,7 @@ namespace Slime.Game
                 return;
             }
 
-            // 手牌锚在屏幕下沿：spacing 决定总宽度。
-            // 卡宽 216×0.9=194，间距必须 >=194 才不会盖住相邻卡面——一旦小于这个数，
-            // 每张牌右侧的描述文字就会被下一张压掉，五张手牌时整排全是糊的。
-            // 5 张以内给满间距（4×200=800 < 820 可用宽度），更多时才逐步收窄叠压。
+            // 手牌锚在屏幕下沿：5 张以内间距不小于卡宽（216×0.95+6），相邻牌不遮描述。
             const float cardWidth = 216f * HandScale;
             float full = cardWidth + 6f;
             float spacing = n <= 5 ? full : Mathf.Min(full, HandMaxWidth / (n - 1f));

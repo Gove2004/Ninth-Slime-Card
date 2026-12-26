@@ -1,13 +1,13 @@
 # 工程架构
 
-> 类型：活文档 ｜ 最后核对：2026-12-25
+> 类型：活文档 ｜ 最后核对：2026-12-26
 > 范围：程序分层、启动链、屏幕栈与导航、服务与存档、画布与背景层、扩展入口。玩法规则见 `gameplay.md`，界面规范见 `ui-style.md`。
 > 代码：`Assets/Scripts/`、`Assets/Editor/`、`Assets/GameRes/Scenes/Main.unity`
 
 ## 1. 技术栈与硬约束
 
 - Unity **6000.3.25f1**（`ProjectSettings/ProjectVersion.txt`），URP 2D，目标平台 Android / IL2CPP。
-- 参考分辨率 **1920×1080**，`CanvasScaler` 为 `ScaleWithScreenSize` + `MatchWidthOrHeight=0.5`（`GameApp.BuildCanvas`）。
+- 参考分辨率 **1920×1080**，`CanvasScaler` 为 `ScaleWithScreenSize` + `ScreenMatchMode.Expand`（`GameApp.BuildCanvas`）。Expand 保证逻辑宽 ≥1920、逻辑高 ≥1080：20:9（2400×1080）、21:9（2560×1080）等宽屏手机逻辑高恒为 1080、`scaleFactor=1`，多出的逻辑宽由横向拉伸与左右锚定吸收；不要用 `MatchWidthOrHeight=0.5`，它会把 20:9 手机的逻辑高压到约 966，导致底部锚点整体上移压到中部内容。背景 `bgArtImage` 由 `FitBackground` 按 `Root.rect` 实际尺寸 cover 铺满，`GameApp.Update` 检测画布尺寸变化时重算，超宽屏两侧不露黑边。
 - **全程序化 UI**：工程里没有任何 `.prefab`；场景 `Assets/GameRes/Scenes/Main.unity` 只挂一个 `Bootstrap` 物体，相机、EventSystem、Canvas、全部界面由代码创建。新界面不要引入 Prefab 或场景对象。
 - 动画用自研 `Tween.cs`（`Tween.To / Scale / Punch`，带 `Easing`），不依赖第三方补间库。
 - 联网只有 TapTap 登录与成就上报（`TapService`）；存档、玩法全部在本地。

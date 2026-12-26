@@ -61,7 +61,7 @@ namespace Slime.Game
             var cap = Ui.Label("HpCap", body, "生 命", Theme.Caption, Theme.TextFaint, TextAlignmentOptions.Left);
             cap.characterSpacing = 5f;
             Ui.Fixed(cap.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(4f, -16f), new Vector2(220f, 32f));
+                new Vector2(4f, -14f), new Vector2(220f, 38f));
 
             var hp = Ui.Label("HpValue", body, director.Hp + " / " + director.HpMax, 76,
                 full ? Theme.Accent : Theme.Paper, TextAlignmentOptions.Left);
@@ -120,7 +120,7 @@ namespace Slime.Game
             var noteLabel = Ui.Label("Note", row, note, Theme.Body,
                 enabled ? Theme.TextDim : Theme.TextFaint, TextAlignmentOptions.Left);
             Ui.Fixed(noteLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(128f, -26f), new Vector2(width - 220f, 34f));
+                new Vector2(128f, -28f), new Vector2(width - 220f, 40f));
 
             var rule = Ui.Solid("Rule", row, Theme.WithAlpha(Theme.Paper, 0.10f));
             rule.raycastTarget = false;
@@ -183,8 +183,7 @@ namespace Slime.Game
 
             RectTransform content;
             var scroll = Ui.VerticalScroll("List", body, out content);
-            Ui.Fixed(scroll.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(0f, -96f), new Vector2(1600f, 700f));
+            Ui.Stretch(scroll.GetComponent<RectTransform>(), 0f, 96f, 0f, 116f);
 
             var grid = HollowUi.CardGrid(content, director.Deck.Count);
             for (int i = 0; i < director.Deck.Count; i++)
@@ -216,9 +215,9 @@ namespace Slime.Game
 
             HollowUi.PadCardGrid(grid, director.Deck.Count);
 
-            var skip = Ui.GhostButton("Skip", body, "不 升 级 ， 直 接 前 进", Theme.H3, Leave);
+            var skip = Ui.GhostButton("Skip", body, "不 升 级 ， 直 接 前 进", Theme.Body, Leave);
             Ui.Fixed(skip.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, -8f), new Vector2(460f, 74f));
+                new Vector2(0f, 26f), new Vector2(480f, 76f));
         }
     }
 }

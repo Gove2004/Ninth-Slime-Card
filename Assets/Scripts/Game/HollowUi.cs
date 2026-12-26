@@ -546,17 +546,22 @@ namespace Slime.Game
             var label = Ui.Label("Title", parent, title, Theme.H2, Theme.Paper, TextAlignmentOptions.Left);
             label.characterSpacing = 5f;
             Ui.Fixed(label.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(PickerLeft + 24f, -52f), new Vector2(900f, 56f));
+                new Vector2(PickerLeft + 24f, -50f), new Vector2(960f, 64f));
 
+            // 右上读数锚父容器右缘 -80，细线左右拉伸通栏：超宽屏下不断头、读数不悬空。
             var sub = Ui.Label("Caption", parent, caption, Theme.Caption, captionColor, TextAlignmentOptions.Right);
             sub.characterSpacing = 3f;
             Ui.Fixed(sub.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(PickerLeft + PickerWidth - 1920f, -64f), new Vector2(640f, 34f));
+                new Vector2(-PickerLeft, -66f), new Vector2(720f, 40f));
 
             var rule = Ui.Solid("Rule", parent, Theme.WithAlpha(Theme.Paper, 0.16f));
             rule.raycastTarget = false;
-            Ui.Fixed(rule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(PickerLeft, -124f), new Vector2(PickerWidth, 1.5f));
+            var ruleRt = rule.rectTransform;
+            ruleRt.anchorMin = new Vector2(0f, 1f);
+            ruleRt.anchorMax = new Vector2(1f, 1f);
+            ruleRt.pivot = new Vector2(0f, 1f);
+            ruleRt.offsetMin = new Vector2(PickerLeft, -125f);
+            ruleRt.offsetMax = new Vector2(-PickerLeft, -123.5f);
         }
 
         /// <summary>
@@ -608,7 +613,7 @@ namespace Slime.Game
             var grid = Ui.Grid(gridNode, new Vector2(CardCellW, CardCellH),
                 new Vector2(CardCellGap, CardCellGap), CardColumns);
             grid.padding = new RectOffset(0, 0, 0, 0);
-            grid.childAlignment = TextAnchor.MiddleCenter;
+            grid.childAlignment = TextAnchor.UpperCenter;
 
             Ui.FixedSize(gridNode.gameObject,
                 CardColumns * CardCellW + (CardColumns - 1) * CardCellGap,
@@ -645,8 +650,8 @@ namespace Slime.Game
             var chip = Ui.Flat("Tag", cardRoot, Theme.WithAlpha(Theme.Ink, 0.88f),
                 Theme.WithAlpha(color, 0.8f), 1);
             Ui.Fixed(chip.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f),
-                new Vector2(-12f, -18f), new Vector2(96f, 32f));
-            var label = Ui.Label("T", chip.transform, text, 20, color, TextAlignmentOptions.Center);
+                new Vector2(-12f, -18f), new Vector2(116f, 40f));
+            var label = Ui.Label("T", chip.transform, text, Theme.Micro, color, TextAlignmentOptions.Center);
             Ui.Stretch(label.rectTransform, 2f, 2f, 2f, 2f);
         }
 

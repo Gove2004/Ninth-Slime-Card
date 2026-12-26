@@ -1,6 +1,6 @@
 # 开发工具与校验
 
-> 类型：活文档 ｜ 最后核对：2026-12-25
+> 类型：活文档 ｜ 最后核对：2026-12-26
 > 范围：编译校验、核心规则自检、Unity 编辑器实机调试与截图、DevPanel 跳屏、工程常见坑。改动规范见 `ui-style.md` 与 `README.md` 的维护约定。
 > 代码：`.workbuddy/tools/`、`.workbuddy/coretest/`、`.workbuddy/artgen/`、`Assets/Editor/`
 
@@ -78,7 +78,8 @@ python .workbuddy/tools/ucli.py shot xxx
 - `eval` 的内联代码用全限定名（`UnityEngine.RectTransform`、`Slime.Game.GameApp` 等）；多行/带引号的代码放 `.workbuddy/tmp/*.cs` 再用 `@文件`。
 - 截图必须通过 `ScreenCapture.CaptureScreenshot(path, supersize)`（`shot` 已封装）。同步 `CaptureScreenshotAsTexture` 在 `eval` 阶段取会报 `failed to generate texture before the end of frame state`；`capture.game_view --save_path` 会把路径改写回 `Assets/`。
 - `shot` 前需开启 `runInBackground`（`ucli.py shot` 会自动发 `editor.playmode.set_run_in_background --enable true`），否则编辑器在后台停帧会截到黑图。
-- 本机编辑器游戏分辨率约 3080×1734（`Screen.width` 约 1540），与成品 1920×1080 画布缩放一致；核对 UI 时按画布坐标判断，不按截图像素。
+- 截图分辨率跟随编辑器 GameView 当前物理分辨率。核对手机布局时不要看默认窗口，用 `LayoutAudit.Sim(w, h)`（见第 5.1 节）切到手机分辨率，截图后用 `LayoutAudit.Reset()` 切回 1920×1080。
+- 补间动画（如菜单淡入、遮罩渐暗）在刚 `Open` 后未播完时截图会抓到半透明中间帧，看起来像遮罩失效；排查透明度或位置问题时用 `eval` 读取组件数值（如 `Image.color.a`、`RectTransform.rect`、层级 `siblingIndex`）确认最终状态，或等补间结束后再截。
 - 改完脚本先 `stop` 再重编译；播放模式运行的是旧程序集，不在 Play 中热更新。
 - 重编译刚结束立刻调 `eval` 可能遇到 `无 data（编辑器可能在重编译或重启服务）`，等编辑器就绪再调。
 
@@ -100,6 +101,38 @@ python .workbuddy/tools/ucli.py shot xxx
 - 没有跳屏键的屏（如 `ModeSelectScreen`）可用 `eval` 直接 `GameApp.I.Push(new XxxScreen())` 打开。
 - 调试时可用 `eval` 读写 `GameApp.I.Director` / `GameApp.I.Meta`（如设金币、改牌组）构造场景，不要把这些调试入口写进正式界面逻辑。
 
+### 5.1 `LayoutAudit`（手机分辨率模拟与布局自动审计）
+
+文件：`Assets/Editor/LayoutAudit.cs`（命名空间 `Slime.DevTools`，只在 Editor 程序集，不进包）。用于把编辑器 GameView 切到指定物理分辨率，并自动扫描当前屏与弹层的字号、重叠与缩放问题。
+
+| 方法 | 作用 |
+| --- | --- |
+| `Sim(w, h)` / `SetGameViewSize(w, h)` | 把 GameView 切到 `(w, h)` 固定分辨率；没有对应预设时通过反射 `UnityEditor.GameViewSizes` 自动 `AddCustomSize`（`sim_<w>x<h>`） |
+| `Reset()` | 切回 `1920×1080`（审计跑完务必调用） |
+| `ScreenNow()` | 返回当前 `Screen.width×height`、Canvas `rect`、`scaleFactor`、`ScreenLayer` 尺寸与 `safeArea` |
+| `Report(tag)` | 扫描 `GameApp.I.Current.Root` 与 `OverlayLayer`（排除 `FadeLayer`），输出报告到 `.workbuddy/tmp/audit_<tag>.txt`，返回摘要 `tag: minFont=... overlaps=... btnOver=... shrunk=...` |
+
+原理与口径：
+
+- 切换 GameView 走反射 `UnityEditor.GameViewSizes`（`ScriptableSingleton<GameViewSizes>.instance.currentGroup`）的 `GetTotalCount/GetGameViewSize/AddCustomSize` 与 `GameView.SizeSelectionCallback`。调用后 `Screen.width/height` 约需 **1–2 秒**才更新，切换后 sleep 2 秒再跳屏/截图。
+- 字号报告给出 `fontSize(eff 有效pt) -> 物理px (~估算dp)`，其中有效字号含父级 `localScale`（如手牌 `HandScale=0.95`），dp 按 6.7 寸 2400×1080 高边约 382dpi 估算。
+- 文字重叠按 `TMP_Text.ForceMeshUpdate()` + `characterInfo` 真实字块包围盒计算（排除祖孙关系），不用 RectTransform 外框，避免框大没字造成误报。按钮重叠排除祖孙与同父 `Hand` 下扇形叠牌。
+- 自动过滤两类假阳性：① 被后绘制的不透明全屏面板（alpha ≥0.99、覆盖画布 ≥96%）盖住的底层对象（按最低公共祖先 + 直接子分支 `siblingIndex` 判断，支持弹层在 `Current.Root` 内的情况）；② 中心滚出祖先 `RectMask2D` 视口的行。
+- `shrunk` 列出被 autoSize 压到 26 以下的文本，用来检查卡名/描述下限是否被触发。
+- 推荐回归档位：`1920×1080`（16:9 基准）、`2400×1080`（20:9 主流手机）、`2560×1080`（21:9 超宽）。每档测常规屏 + Picker/替换/删牌弹层的**列表顶部与滚到底部**两个状态（滚到底部用 `eval` 设置全限定 `UnityEngine.UI.ScrollRect.verticalNormalizedPosition = 0f`）。
+- 跑长批次 Python 驱动脚本时用 `python -u` 或及时 `flush` 分小批执行，避免单批跑数分钟后被外部终止导致 stdout 丢失（报告文件本身是逐次写盘的，中断后可从 `.workbuddy/tmp/audit_*.txt` 找回已测结果）。
+- 截图配合 `ScreenCapture.CaptureScreenshot(path, 1)`（`supersize=1`，与物理像素 1:1），存到 `.workbuddy/shots/`。
+
+调用示例（`eval @文件` 或内联全限定名）：
+
+```csharp
+Slime.DevTools.LayoutAudit.Sim(2400, 1080); // 等 2 秒后再执行跳屏
+// ... 跳屏或打开弹层 ...
+Slime.DevTools.LayoutAudit.Report("2400x1080_starter_top");
+// 全部跑完
+Slime.DevTools.LayoutAudit.Reset();
+```
+
 ## 6. 工具脚本目录说明
 
 `.workbuddy/tools/` 下脚本很多，长期维护的入口只有：
@@ -107,6 +140,7 @@ python .workbuddy/tools/ucli.py shot xxx
 - `shadowcheck.py`（编译校验）
 - `ucli.py`（编辑器调试）
 - `docscheck.py`（文档系统检查）
+- `Assets/Editor/LayoutAudit.cs`（手机分辨率模拟与布局自动审计，见第 5.1 节）
 - `.workbuddy/coretest/`（规则测试工程）
 - `.workbuddy/artgen/gen.py`、`metas.py`（美术生成）
 
@@ -126,3 +160,9 @@ python .workbuddy/tools/ucli.py shot xxx
 | 字体缺符号（`✓ ✗ ▶`） | 用 `√` 等字体已有字形，见 `ui-style.md` |
 | `git mv / git rm / checkout / reset` 会动工作区，可能让被 `.gitignore` 忽略的大文件/目录整体消失 | 移动文件用 `mv`；删除前先移到 `.workbuddy/backup/<日期>/`；禁止链式 git 工作区命令，详见 `release.md` |
 | 不清楚当前改动的屏长什么样 | 用 `DevPanel` 跳屏 + `ucli.py shot` 截图核对，不凭记忆判断 |
+| `CanvasScaler` 用 `MatchWidthOrHeight=0.5` 时 20:9 手机逻辑高被压到约 966 | 固定用 `ScreenMatchMode.Expand`（逻辑高恒 1080、逻辑宽 ≥1920），横向多出的宽度用左右拉伸与右锚吸收，见 `architecture.md` |
+| 写死 1920/1660 宽的通栏线、行底板、右侧文字在超宽屏断头或悬空 | 底线与行用 `Ui.Stretch`（左右锚），右侧读数/箭头用右锚；成组内容保持居中 |
+| 竖排标题折成两列、页签数字折到下一行压分组头 | 竖排与单行页签加 `textWrappingMode = NoWrap`，收窄字距并给够框宽；页签用紧凑单行文案 |
+| `Ui.VerticalScroll` 自定义行被压扁，或滚出视口的行挡住底部按钮点击 | 行挂 `LayoutElement` 给足高；视口必须挂 `ViewportRaycastFilter`（`Ui.VerticalScroll` 自带），`RectMask2D` 只裁画面不裁点击 |
+| `ScreenLayoutBinder` 把控件字号改小 | `HollowUi.Top/Bottom` 传入的 `baseFont` 参数必须与期望字号一致，Binder 会按 `H/1080` 重算 `baseFont` |
+| `ucli.py eval` 里写 `ScrollRect` 报 `Code compilation failed`；`script.recompile_status` 返回 `candidates` | `eval` 内用全限定 `UnityEngine.UI.ScrollRect`；等编译结束用 `eval_file` 轮询 `UnityEditor.EditorApplication.isCompiling` |

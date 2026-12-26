@@ -43,21 +43,21 @@ namespace Slime.Game
             HollowUi.FadeGroup(titleGroup, 0f, 1f, 0.30f);
             bindings.Add(HollowUi.Top(title.rectTransform, 344f, 90f, 0f, true, 0f, false, title, 72));
 
-            menu = new HollowMenu(Root, "Rows", 55f, 26f, 22);
+            menu = new HollowMenu(Root, "Rows", 84f, 62f, 32);
             menu.SelectedSpacing = 2f;
             menu.NormalAlpha = 0.65f;
             menu.SelectedAlpha = 1f;
             menu.Wrap = false;
             Ui.Fixed(menu.Root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -595f), new Vector2(768f, 246f));
+                new Vector2(0f, -540f), new Vector2(768f, 420f));
             rowsGroup = HollowUi.Group(menu.Root, 1f);
-            bindings.Add(HollowUi.Top(menu.Root, 595f, 246f));
+            bindings.Add(HollowUi.Top(menu.Root, 540f, 420f));
 
-            var version = Ui.Label("CornerRight", Root, "v7.0.0", 16,
-                Theme.WithAlpha(Theme.Paper, 0.40f), TextAlignmentOptions.Right);
+            var version = Ui.Label("CornerRight", Root, "v7.0.0", Theme.Micro,
+                Theme.WithAlpha(Theme.Paper, 0.52f), TextAlignmentOptions.Right);
             Ui.Fixed(version.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-64f, 18f), new Vector2(240f, 20f));
-            bindings.Add(HollowUi.Bottom(version.rectTransform, 18f, 20f, 240f, false, 64f, version, 16));
+                new Vector2(-64f, 20f), new Vector2(260f, 34f));
+            bindings.Add(HollowUi.Bottom(version.rectTransform, 20f, 34f, 260f, false, 64f, version, Theme.Micro));
 
             BuildRows();
             HollowUi.Bind(Root, bindings);

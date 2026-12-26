@@ -96,7 +96,7 @@ namespace Slime.Game
                 float ctaTop = BuildConfigure(director);
                 backAnchor = new Vector2(0f, 1f);
                 backPivot = new Vector2(0f, 0.5f);
-                backPos = new Vector2(HollowUi.PickerLeft + 480f + 44f, ctaTop - 48f);
+                backPos = new Vector2(HollowUi.PickerLeft + 560f + 48f, ctaTop - 54f);
             }
             else
             {
@@ -107,7 +107,7 @@ namespace Slime.Game
             }
 
             var back = Ui.LinkButton("Back", Root, "返 回", Theme.Body, Back);
-            Ui.Fixed(back.GetComponent<RectTransform>(), backAnchor, backPivot, backPos, new Vector2(160f, 52f));
+            Ui.Fixed(back.GetComponent<RectTransform>(), backAnchor, backPivot, backPos, new Vector2(180f, 56f));
         }
 
         // ---------------------------------------------------------------- 继续局：存档概览 + 两个文字行动行
@@ -159,7 +159,7 @@ namespace Slime.Game
                 TextAlignmentOptions.BottomLeft);
             floorNo.fontStyle = FontStyles.Bold;
             Ui.Fixed(floorNo.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(left - 4f, -312f), new Vector2(280f, 118f));
+                new Vector2(left - 4f, -314f), new Vector2(280f, 132f));
 
             var floorUnit = Ui.Label("FloorUnit", Root, "层", Theme.H4, Theme.WithAlpha(paper, 0.55f),
                 TextAlignmentOptions.Left);
@@ -186,11 +186,11 @@ namespace Slime.Game
             Ui.Fixed(hpLabel.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(hpX, -284f), new Vector2(300f, 30f));
 
-            var hpValue = Ui.Label("HpValue", Root, director.Hp + " / " + director.HpMax, 64, paper,
+            var hpValue = Ui.Label("HpValue", Root, director.Hp + " / " + director.HpMax, 72, paper,
                 TextAlignmentOptions.Left);
             hpValue.fontStyle = FontStyles.Bold;
             Ui.Fixed(hpValue.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(hpX - 2f, -318f), new Vector2(600f, 78f));
+                new Vector2(hpX - 2f, -322f), new Vector2(600f, 90f));
 
             const float hpBarW = 560f;
             var track = Ui.Solid("HpTrack", Root, Theme.WithAlpha(paper, 0.14f));
@@ -216,18 +216,22 @@ namespace Slime.Game
             Color banColor = director.Ban <= 0
                 ? Theme.WithAlpha(paper, 0.50f)
                 : Theme.SeriesColor((CardSeries)director.Ban);
-            BuildMiniStat("DiffStat", left, -456f, "难 度", DifficultyName(director.Difficulty),
+            BuildMiniStat("DiffStat", left, -462f, "难 度", DifficultyName(director.Difficulty),
                 Theme.WithAlpha(paper, 0.86f));
-            BuildMiniStat("StarterStat", left + 300f, -456f, "起 手",
+            BuildMiniStat("StarterStat", left + 340f, -462f, "起 手",
                 director.Endless ? "新 春" : DeckRules.StarterName(director.StarterIndex),
                 Theme.WithAlpha(paper, 0.86f));
-            BuildMiniStat("BanStat", left + 600f, -456f, "禁 选",
+            BuildMiniStat("BanStat", left + 680f, -462f, "禁 选",
                 director.Ban <= 0 ? "不 禁" : Series.DisplayName((CardSeries)director.Ban), banColor);
 
             var sectionRule = Ui.Solid("SectionRule", Root, Theme.WithAlpha(paper, 0.12f));
             sectionRule.raycastTarget = false;
-            Ui.Fixed(sectionRule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(left, -566f), new Vector2(HollowUi.PickerWidth, 1.5f));
+            var srRt = sectionRule.rectTransform;
+            srRt.anchorMin = new Vector2(0f, 1f);
+            srRt.anchorMax = new Vector2(1f, 1f);
+            srRt.pivot = new Vector2(0f, 1f);
+            srRt.offsetMin = new Vector2(left, -566f);
+            srRt.offsetMax = new Vector2(-left, -564.5f);
 
             // 两个行动行：左缘色条 + 大序号 + 标题/说明 + 箭头
             ActionRow("Continue", -590f, 124f, 56, "01", "继 续 冒 险",
@@ -257,12 +261,14 @@ namespace Slime.Game
             string title, string detail, Color accent, bool primary, System.Action onClick)
         {
             const float left = HollowUi.PickerLeft;
-            const float width = HollowUi.PickerWidth;
             Color paper = Theme.Paper;
 
             var row = Ui.Node(name, Root);
-            Ui.Fixed(row, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(left, top), new Vector2(width, height));
+            row.anchorMin = new Vector2(0f, 1f);
+            row.anchorMax = new Vector2(1f, 1f);
+            row.pivot = new Vector2(0f, 1f);
+            row.offsetMin = new Vector2(left, top - height);
+            row.offsetMax = new Vector2(-left, top);
 
             var stripe = Ui.Solid("Stripe", row, accent);
             stripe.raycastTarget = false;
@@ -281,13 +287,13 @@ namespace Slime.Game
                 primary ? paper : Theme.WithAlpha(paper, 0.84f), TextAlignmentOptions.Left);
             titleLabel.characterSpacing = 4f;
             Ui.Fixed(titleLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(textX, 18f), new Vector2(width - textX - 160f, 56f));
+                new Vector2(textX, 20f), new Vector2(1200f, 62f));
 
             var detailLabel = Ui.Label("Detail", row, detail, primary ? Theme.Body : Theme.Caption,
                 Theme.WithAlpha(paper, 0.56f), TextAlignmentOptions.Left);
             detailLabel.characterSpacing = primary ? 2f : 1f;
             Ui.Fixed(detailLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(textX + 2f, -26f), new Vector2(width - textX - 160f, 36f));
+                new Vector2(textX + 2f, -30f), new Vector2(1200f, 42f));
 
             var arrow = Ui.Label("Arrow", row, "→", primary ? 60 : 42, Theme.WithAlpha(accent, 0.9f),
                 TextAlignmentOptions.Right);
@@ -296,8 +302,12 @@ namespace Slime.Game
 
             var rule = Ui.Solid("Rule", row, Theme.WithAlpha(paper, primary ? 0.16f : 0.10f));
             rule.raycastTarget = false;
-            Ui.Fixed(rule.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
-                Vector2.zero, new Vector2(width, 1.5f));
+            var ruleRt = rule.rectTransform;
+            ruleRt.anchorMin = new Vector2(0f, 0f);
+            ruleRt.anchorMax = new Vector2(1f, 0f);
+            ruleRt.pivot = new Vector2(0f, 0f);
+            ruleRt.offsetMin = Vector2.zero;
+            ruleRt.offsetMax = new Vector2(0f, 1.5f);
 
             HollowUi.RowHit(row, () =>
             {
@@ -323,37 +333,35 @@ namespace Slime.Game
             Color paper = Theme.Paper;
 
             loadoutRoot = Ui.Node("Loadout", Root);
-            Ui.Fixed(loadoutRoot, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(left, -160f), new Vector2(HollowUi.PickerWidth, 272f));
+            loadoutRoot.anchorMin = new Vector2(0f, 1f);
+            loadoutRoot.anchorMax = new Vector2(1f, 1f);
+            loadoutRoot.pivot = new Vector2(0f, 1f);
+            loadoutRoot.offsetMin = new Vector2(left, -520f);
+            loadoutRoot.offsetMax = new Vector2(left, -176f);
             BuildLoadoutRows();
 
-            float ctaTop = -492f;
+            float ctaTop = -560f;
             if (hasRun)
             {
-                ctaTop = -552f;
+                ctaTop = -636f;
 
-                var warnMark = Ui.Solid("WarnMark", Root, Theme.Seal);
+                var warnMark = Ui.Solid("WarnMark", Root, Theme.Danger);
                 warnMark.raycastTarget = false;
                 Ui.Fixed(warnMark.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(left, ctaTop + 66f), new Vector2(5f, 32f));
+                    new Vector2(left, ctaTop + 62f), new Vector2(6f, 36f));
 
-                var warn = Ui.Label("Warn", Root, "开 始 新 局 将 放 弃 当 前 存 档", Theme.H4,
-                    Theme.Danger, TextAlignmentOptions.Left);
+                var warn = Ui.Label("Warn", Root,
+                    ChapterLabel(director) + " · 第 " + (director.Floor + 1) + " 层 存 档 将 被 放 弃",
+                    Theme.H4, Theme.Danger, TextAlignmentOptions.Left);
                 warn.characterSpacing = 2f;
                 Ui.Fixed(warn.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(left + 20f, ctaTop + 60f), new Vector2(620f, 42f));
-
-                var warnMeta = Ui.Label("WarnMeta", Root,
-                    ChapterLabel(director) + " · 第 " + (director.Floor + 1) + " 层", Theme.Caption,
-                    Theme.WithAlpha(paper, 0.50f), TextAlignmentOptions.Left);
-                Ui.Fixed(warnMeta.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                    new Vector2(left + 640f, ctaTop + 64f), new Vector2(420f, 32f));
+                    new Vector2(left + 22f, ctaTop + 56f), new Vector2(1100f, 48f));
             }
 
             var start = Ui.PrimaryButton("Start", Root, wantEndless ? "开 始 无 限 年" : "开 始 冒 险",
                 Theme.H3, StartFresh);
             Ui.Fixed(start.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(left, ctaTop), new Vector2(480f, 96f));
+                new Vector2(left, ctaTop), new Vector2(560f, 108f));
 
             return ctaTop;
         }
@@ -370,14 +378,13 @@ namespace Slime.Game
             Color paper = Theme.Paper;
             Color soft = Theme.WithAlpha(paper, 0.50f);
             bool canEdit = editable;
-            const float width = HollowUi.PickerWidth;
-            const float valueX = 140f;
+            const float valueX = 160f;
 
             // ---- 难度：三档文字选项（选中项加粗 + 朱红短杠），读数同一行靠右 ----
-            RowLabel(loadoutRoot, "难 度", 25f, soft);
+            RowLabel(loadoutRoot, "难 度", 30f, soft);
 
             string[] segNames = { "简 单", "普 通", "困 难" };
-            const float segW = 144f;
+            const float segW = 180f;
             for (int i = 0; i < 3; i++)
             {
                 int index = i;
@@ -396,7 +403,7 @@ namespace Slime.Game
                 }
 
                 Ui.Fixed(segLabel.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(0f, 2f), new Vector2(segW, 40f));
+                    new Vector2(0f, 2f), new Vector2(segW, 48f));
 
                 if (selected)
                 {
@@ -417,26 +424,33 @@ namespace Slime.Game
             }
 
             var ro = Ui.Label("Readout", loadoutRoot, DifficultyReadout(difficulty), Theme.Caption,
-                Theme.WithAlpha(paper, 0.46f), TextAlignmentOptions.Left);
-            Ui.Fixed(ro.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(valueX + 3f * segW + 40f, -24f), new Vector2(900f, 34f));
+                Theme.WithAlpha(paper, 0.62f), TextAlignmentOptions.Right);
+            ro.rectTransform.anchorMin = new Vector2(1f, 1f);
+            ro.rectTransform.anchorMax = new Vector2(1f, 1f);
+            ro.rectTransform.pivot = new Vector2(1f, 1f);
+            ro.rectTransform.anchoredPosition = new Vector2(-124f, -26f);
+            ro.rectTransform.sizeDelta = new Vector2(820f, 42f);
 
             var diffRule = Ui.Solid("DiffRule", loadoutRoot, Theme.WithAlpha(paper, 0.10f));
             diffRule.raycastTarget = false;
-            Ui.Fixed(diffRule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(0f, -84f), new Vector2(width, 1f));
+            var drRt = diffRule.rectTransform;
+            drRt.anchorMin = new Vector2(0f, 1f);
+            drRt.anchorMax = new Vector2(1f, 1f);
+            drRt.pivot = new Vector2(0f, 1f);
+            drRt.offsetMin = new Vector2(0f, -110f);
+            drRt.offsetMax = new Vector2(0f, -109f);
 
             // ---- 起手 ----
-            RowLabel(loadoutRoot, "起 手", 117f, soft);
+            RowLabel(loadoutRoot, "起 手", 152f, soft);
             string starterText = wantEndless ? "新 春" : DeckRules.StarterName(starter);
-            BuildValueRow("StarterRow", 92f, starterText, canEdit && !wantEndless, OpenStarterPicker,
-                Theme.WithAlpha(paper, 0.50f));
+            BuildValueRow("StarterRow", 122f, starterText, canEdit && !wantEndless, OpenStarterPicker,
+                Theme.Seal);
 
             // ---- 禁选 ----
-            RowLabel(loadoutRoot, "禁 选", 209f, soft);
+            RowLabel(loadoutRoot, "禁 选", 264f, soft);
             string banText = ban <= 0 ? "不 禁" : Series.DisplayName((CardSeries)ban);
             Color banColor = ban <= 0 ? Theme.WithAlpha(paper, 0.36f) : Theme.SeriesColor((CardSeries)ban);
-            BuildValueRow("BanRow", 184f, banText, canEdit, OpenBanPicker, banColor);
+            BuildValueRow("BanRow", 234f, banText, canEdit, OpenBanPicker, banColor);
         }
 
         private static void RowLabel(Transform parent, string text, float y, Color color)
@@ -444,7 +458,7 @@ namespace Slime.Game
             var label = Ui.Label("Label", parent, text, Theme.Caption, color, TextAlignmentOptions.Left);
             label.characterSpacing = 3f;
             Ui.Fixed(label.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(0f, -y), new Vector2(104f, 34f));
+                new Vector2(0f, -y), new Vector2(136f, 40f));
         }
 
         private void BuildValueRow(string name, float top, string text, bool canEdit,
@@ -452,39 +466,53 @@ namespace Slime.Game
         {
             Color paper = Theme.Paper;
             var row = Ui.Node(name, loadoutRoot);
-            Ui.Fixed(row, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(0f, -top), new Vector2(HollowUi.PickerWidth, 84f));
+            row.anchorMin = new Vector2(0f, 1f);
+            row.anchorMax = new Vector2(1f, 1f);
+            row.pivot = new Vector2(0f, 1f);
+            row.offsetMin = new Vector2(0f, -(top + 100f));
+            row.offsetMax = new Vector2(0f, -top);
 
+            const float labelX = 190f;
             var bar = Ui.Solid("Swatch", row, canEdit ? swatchColor : Theme.WithAlpha(swatchColor, 0.45f));
             bar.raycastTarget = false;
             Ui.Fixed(bar.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(142f, 0f), new Vector2(5f, 28f));
+                new Vector2(162f, 0f), new Vector2(5f, 34f));
 
             var label = Ui.Label("Value", row, text, Theme.H4,
-                Theme.WithAlpha(paper, canEdit ? 0.92f : 0.48f), TextAlignmentOptions.Left);
+                Theme.WithAlpha(paper, canEdit ? 0.94f : 0.50f), TextAlignmentOptions.Left);
             label.characterSpacing = 2f;
-            Ui.Fixed(label.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(168f, 0f), new Vector2(1300f, 40f));
+            var lblRt = label.rectTransform;
+            lblRt.anchorMin = new Vector2(0f, 0.5f);
+            lblRt.anchorMax = new Vector2(1f, 0.5f);
+            lblRt.pivot = new Vector2(0f, 0.5f);
+            lblRt.offsetMin = new Vector2(labelX, -26f);
+            lblRt.offsetMax = new Vector2(-120f, 26f);
 
             var line = Ui.Solid("Rule", row, Theme.WithAlpha(paper, canEdit ? 0.14f : 0.08f));
             line.raycastTarget = false;
-            Ui.Fixed(line.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
-                Vector2.zero, new Vector2(HollowUi.PickerWidth, 1f));
+            var lineRt = line.rectTransform;
+            lineRt.anchorMin = new Vector2(0f, 0f);
+            lineRt.anchorMax = new Vector2(1f, 0f);
+            lineRt.pivot = new Vector2(0f, 0f);
+            lineRt.offsetMin = Vector2.zero;
+            lineRt.offsetMax = new Vector2(0f, 1f);
+
+            var arrow = Ui.Label("Arrow", row, "→", Theme.H3, Theme.WithAlpha(paper, 0.38f),
+                TextAlignmentOptions.Right);
+            Ui.Fixed(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                new Vector2(-48f, 0f), new Vector2(80f, 52f));
 
             if (!canEdit)
             {
+                arrow.text = string.Empty;
                 return;
             }
 
-            var arrow = Ui.Label("Arrow", row, "→", Theme.H4,
-                Theme.WithAlpha(paper, 0.38f), TextAlignmentOptions.Right);
-            Ui.Fixed(arrow.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(-8f, 0f), new Vector2(44f, 40f));
-
             HollowUi.RowHit(row, () => onClick?.Invoke(), onHover: on =>
             {
-                label.color = Theme.WithAlpha(paper, on ? 1f : 0.92f);
-                arrow.color = Theme.WithAlpha(paper, on ? 0.85f : 0.38f);
+                label.color = Theme.WithAlpha(paper, on ? 1f : 0.94f);
+                arrow.color = Theme.WithAlpha(paper, on ? 0.9f : 0.38f);
+                arrow.rectTransform.anchoredPosition = new Vector2(on ? -56f : -48f, 0f);
                 line.color = Theme.WithAlpha(paper, on ? 0.30f : 0.14f);
             });
         }
@@ -560,9 +588,9 @@ namespace Slime.Game
 
         // 全屏选择器只是单列文字行：通栏细线 + 大号淡色序号 + 选中行左缘朱红标记，不画卡片底板。
         private const float PickerLeft = HollowUi.PickerLeft;
-        private const float PickerRowW = HollowUi.PickerWidth;
-        private const float PickerRowH = 52f;
-        private const float PickerListTop = 152f;
+        private const float PickerRowH = 66f;
+
+        private ScrollRect pickerScroll;
 
         private PickerKind pickerKind = PickerKind.None;
         private int pendingStarter;
@@ -579,7 +607,24 @@ namespace Slime.Game
             var dim = Ui.Solid("Dim", pickerRoot, Theme.BgDeep, true);
             Ui.Stretch(dim.rectTransform, 0f, 0f, 0f, 0f);
 
-            HollowUi.PickerHeader(pickerRoot, title, caption, Theme.WithAlpha(Theme.Paper, 0.42f));
+            HollowUi.PickerHeader(pickerRoot, title, caption, Theme.WithAlpha(Theme.Paper, 0.46f));
+
+            // 列表放进滚动容器，顶在 PickerHeader 细线下方，底停在底部按钮之上：
+            // 不按绝对坐标裸排 15 行，任何屏幕逻辑高度都不会与「确定/取消」重叠。
+            RectTransform content;
+            pickerScroll = Ui.VerticalScroll("List", pickerRoot, out content);
+            var listRt = pickerScroll.GetComponent<RectTransform>();
+            listRt.anchorMin = new Vector2(0f, 0f);
+            listRt.anchorMax = new Vector2(1f, 1f);
+            listRt.pivot = new Vector2(0f, 1f);
+            listRt.offsetMin = new Vector2(PickerLeft, 132f);
+            listRt.offsetMax = new Vector2(-PickerLeft, -152f);
+            var vlg = content.GetComponent<VerticalLayoutGroup>();
+            if (vlg != null)
+            {
+                vlg.spacing = 0f;
+                vlg.padding = new RectOffset(0, 0, 0, 0);
+            }
 
             pickerRoot.SetAsLastSibling();
             return pickerRoot;
@@ -594,6 +639,8 @@ namespace Slime.Game
                 Object.Destroy(pickerRoot.gameObject);
                 pickerRoot = null;
             }
+
+            pickerScroll = null;
         }
 
         private void OpenStarterPicker()
@@ -610,10 +657,13 @@ namespace Slime.Game
             for (int i = 0; i < DeckRules.StarterDecks.Length; i++)
             {
                 AddPickerRow(i, (i + 1).ToString("00"), DeckRules.StarterName(i),
-                    StarterDeckSummary(i), Theme.Paper, PickerListTop + i * PickerRowH);
+                    StarterDeckSummary(i), Theme.Paper);
             }
 
             AddPickerActions();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(pickerScroll.content);
+            int initial = pickerKind == PickerKind.Starter ? pendingStarter : pendingBan;
+            SnapPickerTo(initial);
             RefreshPickerSelection();
         }
 
@@ -640,20 +690,22 @@ namespace Slime.Game
                     text = Series.DisplayName(series);
                 }
 
-                AddPickerRow(i, (i + 1).ToString("00"), text, null, Theme.Lighten(accent, 0.22f),
-                    PickerListTop + i * PickerRowH);
+                AddPickerRow(i, (i + 1).ToString("00"), text, null, Theme.Lighten(accent, 0.22f));
             }
 
             AddPickerActions();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(pickerScroll.content);
+            int initial = pickerKind == PickerKind.Starter ? pendingStarter : pendingBan;
+            SnapPickerTo(initial);
             RefreshPickerSelection();
         }
 
-        private void AddPickerRow(int slot, string indexText, string nameText, string metaText,
-            Color nameColor, float top)
+        private void AddPickerRow(int slot, string indexText, string nameText, string metaText, Color nameColor)
         {
-            var row = Ui.Node("Row" + slot, pickerRoot);
-            Ui.Fixed(row, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(PickerLeft, -top), new Vector2(PickerRowW, PickerRowH));
+            var row = Ui.Node("Row" + slot, pickerScroll.content);
+            var le = row.gameObject.AddComponent<LayoutElement>();
+            le.minHeight = PickerRowH;
+            le.preferredHeight = PickerRowH;
 
             var hit = Ui.Solid("Hit", row, new Color(1f, 1f, 1f, 0.001f), true);
             Ui.Stretch(hit.rectTransform, 0f, 0f, 0f, 0f);
@@ -668,36 +720,44 @@ namespace Slime.Game
             var mark = Ui.Solid("Mark", row, Theme.Seal);
             mark.raycastTarget = false;
             Ui.Fixed(mark.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                Vector2.zero, new Vector2(5f, PickerRowH - 18f));
+                Vector2.zero, new Vector2(6f, PickerRowH - 20f));
 
-            var idx = Ui.Label("Index", row, indexText, 40, Theme.Paper, TextAlignmentOptions.Left);
+            var idx = Ui.Label("Index", row, indexText, Theme.H3, Theme.Paper, TextAlignmentOptions.Left);
             idx.fontStyle = FontStyles.Bold;
-            idx.characterSpacing = 1f;
             Ui.Fixed(idx.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(26f, 2f), new Vector2(76f, 46f));
+                new Vector2(26f, 0f), new Vector2(78f, 50f));
 
-            var name = Ui.Label("Name", row, nameText, Theme.H3, nameColor, TextAlignmentOptions.Left);
+            var name = Ui.Label("Name", row, nameText, Theme.H4, nameColor, TextAlignmentOptions.Left);
             name.characterSpacing = 3f;
             Ui.Fixed(name.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(118f, 0f), new Vector2(220f, 40f));
+                new Vector2(118f, 0f), new Vector2(220f, 50f));
 
             TextMeshProUGUI meta = null;
             if (!string.IsNullOrEmpty(metaText))
             {
-                meta = Ui.Label("Meta", row, metaText, Theme.Caption, Theme.Paper,
-                    TextAlignmentOptions.Left);
-                Ui.Fixed(meta.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(330f, 0f), new Vector2(PickerRowW - 420f, 32f));
+                meta = Ui.Label("Meta", row, metaText, Theme.Caption, Theme.Paper, TextAlignmentOptions.Left);
+                meta.textWrappingMode = TextWrappingModes.NoWrap;
+                meta.overflowMode = TextOverflowModes.Ellipsis;
+                var mr = meta.rectTransform;
+                mr.anchorMin = new Vector2(0f, 0.5f);
+                mr.anchorMax = new Vector2(1f, 0.5f);
+                mr.pivot = new Vector2(0f, 0.5f);
+                mr.offsetMin = new Vector2(372f, -24f);
+                mr.offsetMax = new Vector2(-88f, 24f);
             }
 
             var check = Ui.Label("Check", row, "√", Theme.H3, Theme.Seal, TextAlignmentOptions.Right);
             Ui.Fixed(check.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                new Vector2(-10f, 0f), new Vector2(56f, 40f));
+                new Vector2(-24f, 0f), new Vector2(64f, 50f));
 
-            var line = Ui.Solid("Rule", row, Theme.WithAlpha(Theme.Paper, 0.08f));
+            var line = Ui.Solid("Rule", row, Theme.WithAlpha(Theme.Paper, 0.10f));
             line.raycastTarget = false;
-            Ui.Fixed(line.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
-                Vector2.zero, new Vector2(PickerRowW, 1f));
+            var lr = line.rectTransform;
+            lr.anchorMin = new Vector2(0f, 0f);
+            lr.anchorMax = new Vector2(1f, 0f);
+            lr.pivot = new Vector2(0f, 0f);
+            lr.offsetMin = Vector2.zero;
+            lr.offsetMax = new Vector2(0f, 1f);
 
             pickerRows.Add(new PickerRow
             {
@@ -715,11 +775,11 @@ namespace Slime.Game
         {
             var confirm = Ui.PrimaryButton("Confirm", pickerRoot, "确 定", Theme.H4, ConfirmPicker);
             Ui.Fixed(confirm.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(PickerLeft, 34f), new Vector2(240f, 62f));
+                new Vector2(PickerLeft, 30f), new Vector2(280f, 72f));
 
             var cancel = Ui.GhostButton("Cancel", pickerRoot, "取 消", Theme.Body, ClosePicker);
             Ui.Fixed(cancel.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(PickerLeft + 252f, 34f), new Vector2(200f, 62f));
+                new Vector2(PickerLeft + 296f, 30f), new Vector2(240f, 72f));
         }
 
         private void SelectPickerRow(int slot)
@@ -772,6 +832,53 @@ namespace Slime.Game
                     row.check.color = Theme.WithAlpha(Theme.Seal, on ? 1f : 0f);
                 }
             }
+
+            EnsurePickerRowVisible();
+        }
+
+        private void SnapPickerTo(int index)
+        {
+            if (pickerScroll == null || pickerScroll.content == null)
+            {
+                return;
+            }
+
+            float viewH = pickerScroll.viewport != null ? pickerScroll.viewport.rect.height : 600f;
+            float target = index * PickerRowH - viewH * 0.4f + PickerRowH * 0.5f;
+            SetPickerOffset(target);
+        }
+
+        private void EnsurePickerRowVisible()
+        {
+            if (pickerScroll == null || pickerScroll.content == null)
+            {
+                return;
+            }
+
+            int index = pickerKind == PickerKind.Starter ? pendingStarter : pendingBan;
+            float viewH = pickerScroll.viewport != null ? pickerScroll.viewport.rect.height : 600f;
+            float cur = pickerScroll.content.anchoredPosition.y;
+            float top = index * PickerRowH;
+            float bottom = top + PickerRowH;
+            if (top < cur - 1f)
+            {
+                SetPickerOffset(top);
+            }
+            else if (bottom > cur + viewH)
+            {
+                SetPickerOffset(bottom - viewH);
+            }
+        }
+
+        private void SetPickerOffset(float offset)
+        {
+            float viewH = pickerScroll.viewport != null ? pickerScroll.viewport.rect.height : 600f;
+            float contentH = Mathf.Max(pickerScroll.content.rect.height, pickerRows.Count * PickerRowH);
+            float clamped = Mathf.Clamp(offset, 0f, Mathf.Max(0f, contentH - viewH));
+            pickerScroll.StopMovement();
+            pickerScroll.verticalNormalizedPosition = contentH > viewH
+                ? 1f - clamped / (contentH - viewH)
+                : 1f;
         }
 
         private void ConfirmPicker()

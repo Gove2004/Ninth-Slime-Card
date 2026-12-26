@@ -75,8 +75,16 @@ namespace Slime.Game
             Push(new BootScreen());
         }
 
+        private Vector2 lastCanvasSize;
+
         private void Update()
         {
+            if (Root != null && bgArtImage != null && Root.rect.size != lastCanvasSize)
+            {
+                lastCanvasSize = Root.rect.size;
+                FitBackground(bgArtImage.sprite);
+            }
+
             float dt = Time.deltaTime;
             if (Current != null)
             {
@@ -168,9 +176,11 @@ namespace Slime.Game
 
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            // Expand：保证逻辑宽 ≥1920、逻辑高 ≥1080，任何屏幕比例都不缩小画布。
+            // 宽于 16:9 的手机（20:9 等）逻辑高恒为 1080，多出的宽度由右锚元素贴右、居中元素居中吸收；
+            // 不会像 MatchWidthOrHeight(0.5) 那样把逻辑高压到 966 导致底部按钮与列表重叠。
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
             Root = (RectTransform)go.transform;
 
@@ -197,12 +207,21 @@ namespace Slime.Game
                 bgShadeTop = Ui.Panel("BgShadeTop", BackgroundLayer,
                     SpriteForge.Scrim(32, 256, Theme.BgDeep, 0.92f, 0f), Color.white);
                 bgShadeTop.raycastTarget = false;
-                Ui.Fixed(bgShadeTop.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                    Vector2.zero, new Vector2(2200f, 360f));
+                var topRt = bgShadeTop.rectTransform;
+                topRt.anchorMin = new Vector2(0f, 1f);
+                topRt.anchorMax = new Vector2(1f, 1f);
+                topRt.pivot = new Vector2(0.5f, 1f);
+                topRt.offsetMin = new Vector2(0f, -360f);
+                topRt.offsetMax = Vector2.zero;
 
                 var shadeBottom = Ui.Panel("BgShadeBottom", BackgroundLayer, SpriteForge.Glow(64, Theme.BgDeep), Theme.WithAlpha(Color.white, 0.75f));
                 shadeBottom.raycastTarget = false;
-                Ui.Fixed(shadeBottom.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 140f), new Vector2(2200f, 640f));
+                var bottomRt = shadeBottom.rectTransform;
+                bottomRt.anchorMin = new Vector2(0f, 0f);
+                bottomRt.anchorMax = new Vector2(1f, 0f);
+                bottomRt.pivot = new Vector2(0.5f, 0f);
+                bottomRt.offsetMin = new Vector2(0f, 140f);
+                bottomRt.offsetMax = new Vector2(0f, 780f);
             }
 
             // 氛围补光：一团斜向柔光，让剪影夜景不至于死板。
@@ -236,7 +255,7 @@ namespace Slime.Game
             toastBox.gameObject.SetActive(false);
         }
 
-        /// <summary>按当前 sprite 的宽高比铺背景：高度固定 1080，按高度等比放大、横向溢出，形状不走样。</summary>
+        /// <summary>按当前 sprite 宽高比 cover 铺满画布实际尺寸：短边铺满、长边溢出，超宽屏两侧不露黑边。</summary>
         private void FitBackground(Sprite s)
         {
             if (s == null || bgArtImage == null)
@@ -244,9 +263,20 @@ namespace Slime.Game
                 return;
             }
 
-            float w = 1080f * (s.rect.width / s.rect.height);
+            // cover 铺满当前画布实际尺寸：超宽屏逻辑宽可能是 2400，写死 1920 会在两侧露出黑边。
+            float rw = Mathf.Max(Root != null ? Root.rect.width : 1920f, 1920f);
+            float rh = Mathf.Max(Root != null ? Root.rect.height : 1080f, 1080f);
+            float aspect = s.rect.width / s.rect.height;
+            float w = rh * aspect;
+            float h = rh;
+            if (w < rw)
+            {
+                w = rw;
+                h = rw / aspect;
+            }
+
             Ui.Fixed(bgArtImage.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(Mathf.Max(w, 1920f), 1080f));
+                Vector2.zero, new Vector2(w, h));
         }
 
         /// <summary>

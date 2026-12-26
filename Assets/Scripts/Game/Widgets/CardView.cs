@@ -112,29 +112,27 @@ namespace Slime.Game
             divider = Ui.Panel("Divider", Root, SpriteForge.Solid(), Theme.WithAlpha(series, 0.75f));
             Ui.Fixed(divider.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 72f), new Vector2(38f, 2f));
 
-            nameLabel = Ui.Label("Name", Root, def.Name, 28, Theme.Paper, TextAlignmentOptions.Center);
-            Ui.Fixed(nameLabel.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 80f), new Vector2(W - 20f, 34f));
+            nameLabel = Ui.Label("Name", Root, def.Name, 32, Theme.Paper, TextAlignmentOptions.Center);
+            Ui.Fixed(nameLabel.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 82f), new Vector2(W - 18f, 42f));
+            nameLabel.enableAutoSizing = true;
+            nameLabel.fontSizeMin = 25f;
+            nameLabel.fontSizeMax = 32f;
 
-            // 用实例文本而不是模板文本：牌升级后卡面数值必须跟着变，
-            // 否则锻造完看上去跟没升一样。
-            // 描述区从 56 加高到 62 并上移 4：56 高装两行中文会顶到卡名下沿，
-            // 自动缩字号又把它压成 10px，看起来就是一团糊。
+            // 用实例文本：牌升级后卡面数值必须跟着变。
             descLabel = Ui.Label("Desc", Root, Wrap(inst.DisplayText, series), Theme.CardText,
                 Theme.WithAlpha(Theme.Text, 0.94f), TextAlignmentOptions.Top);
-            Ui.Fixed(descLabel.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(W - 26f, 62f));
-            descLabel.lineSpacing = 1f;
-            // 长描述自动缩字号，避免溢出卡面
+            Ui.Fixed(descLabel.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(W - 18f, 74f));
+            descLabel.lineSpacing = 0f;
+            // 自动缩字号下限 20：再低在手机上难以阅读，宁可多换一行。
             descLabel.enableAutoSizing = true;
-            // AutoSizing 的下限就是「手机上还能不能读」的底线。
-            // 低于 15 的字在 1080p 手机横屏上等于糊成一团墨，宁可让描述换行也别缩下去。
-            descLabel.fontSizeMin = 15f;
+            descLabel.fontSizeMin = 20f;
             descLabel.fontSizeMax = Theme.CardText;
 
             // 费用角签（左上）：墨色切角小方牌压着一枚系列色数字，像贴上去的价签
             costBadge = Ui.Ticket("CostBadge", Root, 8, Theme.Ink, Theme.WithAlpha(series, 0.85f), 2);
             Ui.Fixed(costBadge.rectTransform, new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), new Vector2(30f, -30f), new Vector2(62f, 62f));
 
-            costLabel = Ui.Label("CostText", costBadge.transform, curse ? "禁" : def.Cost.ToString(), 34,
+            costLabel = Ui.Label("CostText", costBadge.transform, curse ? "禁" : def.Cost.ToString(), 38,
                 Theme.Lighten(series, 0.45f), TextAlignmentOptions.Center);
             Ui.Stretch(costLabel.rectTransform, 0f, 0f, 0f, 0f);
 

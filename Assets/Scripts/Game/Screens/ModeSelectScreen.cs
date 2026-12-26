@@ -26,6 +26,7 @@ namespace Slime.Game
             var rail = Ui.Label("Rail", Root, Ui.Vert("选择模式"), 46, Theme.Paper, TextAlignmentOptions.Top);
             rail.lineSpacing = -8f;
             rail.characterSpacing = 0f;
+            rail.textWrappingMode = TextWrappingModes.NoWrap;
             Ui.Fixed(rail.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(104f, -96f), new Vector2(70f, 300f));
 

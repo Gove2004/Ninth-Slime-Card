@@ -68,20 +68,22 @@ namespace Slime.Game
         public static readonly Color SeriesHex = Hex("#7FBF4D");      // 咒缚 · 咒绿
         public static readonly Color SeriesSpirit = Hex("#C56BDD");   // 唤灵 · 灵紫
 
-        // 字号按「手机横屏能不能看清」定，不按桌面显示器能不能看清定。
-        // 画布参考 1920×1080、match 0.5，在 2400×1080 的手机上缩放约 1.12 倍；
-        // 原先 Caption=16 落到真机只有约 18 物理像素（≈6.5dp），小到必须凑近看。
-        // 现在最小一档 24 → 真机约 27 物理像素（≈10dp），是中文正文的可读下限。
-        public const int Display = 96;
-        public const int H1 = 56;
-        public const int H2 = 44;
-        public const int H3 = 34;
-        public const int H4 = 28;
-        public const int Body = 26;
-        public const int Caption = 24;
+        // 字号按「手机横屏能不能看清」定。画布为 Expand 缩放（参考 1920×1080），
+        // 20:9 手机（2400×1080）逻辑尺寸 2400×1080、scaleFactor=1，1 逻辑字号 = 1 物理像素。
+        // 按 6.7 寸屏（高边约 382dpi）估算，dp ≈ 逻辑字号 × 0.42：Body 32≈13.4dp、Caption 28≈11.7dp。
+        public const int Display = 108;
+        public const int H1 = 68;
+        public const int H2 = 54;
+        public const int H3 = 42;
+        public const int H4 = 36;
+        public const int Body = 32;
+        public const int Caption = 28;
 
-        /// <summary>卡面描述用字：比 Caption 略小，但仍然高于可读下限。</summary>
-        public const int CardText = 21;
+        /// <summary>非阅读型弱信息（版本号、版权、角签编号）：不小于 24。</summary>
+        public const int Micro = 24;
+
+        /// <summary>卡面描述用字：比 Caption 略小，不做过小缩字。</summary>
+        public const int CardText = 24;
 
         public const int GapS = 6;
         public const int GapM = 12;

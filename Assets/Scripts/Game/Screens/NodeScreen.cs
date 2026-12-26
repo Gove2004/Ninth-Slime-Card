@@ -32,6 +32,7 @@ namespace Slime.Game
             // 竖排标题：字距由换行自然拉开，不描边不发光
             var title = Ui.Label("Title", Root, Ui.Vert(Title), 60, Theme.Paper, TextAlignmentOptions.Top);
             title.lineSpacing = -14f;
+            title.textWrappingMode = TextWrappingModes.NoWrap;
             Ui.Fixed(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(96f, -112f), new Vector2(84f, 480f));
 

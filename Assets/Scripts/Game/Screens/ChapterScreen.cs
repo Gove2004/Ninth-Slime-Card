@@ -239,7 +239,7 @@ namespace Slime.Game
                 Theme.WithAlpha(accent, 0.92f), TextAlignmentOptions.Left);
             tag.characterSpacing = 5f;
             Ui.Fixed(tag.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(30f, -infoTop), new Vector2(width - 60f, 30f));
+                new Vector2(30f, -infoTop), new Vector2(width - 60f, 38f));
 
             int nameSize = single ? 58 : 50;
             int titleLen = string.IsNullOrEmpty(card.Title) ? 0 : card.Title.Length;
@@ -260,7 +260,7 @@ namespace Slime.Game
                 Theme.Paper, TextAlignmentOptions.TopLeft);
             name.characterSpacing = 2f;
             Ui.Fixed(name.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(28f, -(infoTop + 36f)), new Vector2(width - 64f, 74f));
+                new Vector2(28f, -(infoTop + 44f)), new Vector2(width - 64f, 80f));
 
             var rule = Ui.Solid("Rule", face.transform, Theme.WithAlpha(accent, 0.9f));
             rule.raycastTarget = false;

@@ -39,6 +39,7 @@ namespace Slime.Game
 
             var title = Ui.Label("Title", Root, Ui.Vert("档案室"), 48, Theme.Paper, TextAlignmentOptions.Top);
             title.lineSpacing = -10f;
+            title.textWrappingMode = TextWrappingModes.NoWrap;
             Ui.Fixed(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(84f, -108f), new Vector2(72f, 240f));
 
@@ -63,7 +64,7 @@ namespace Slime.Game
             BuildTabs(tab);
 
             var content = Ui.Node("Content", body);
-            Ui.Stretch(content, 0f, 70f, 0f, 0f);
+            Ui.Stretch(content, 0f, 82f, 0f, 8f);
 
             if (tab == Tab.Cards)
             {
@@ -119,25 +120,29 @@ namespace Slime.Game
                 }
             }
 
-            TabButton("TabCards", 0f, 330f, active == Tab.Cards,
-                "卡 牌 图 鉴  " + foundCards + " / " + totalCards,
+            TabButton("TabCards", 0f, 360f, active == Tab.Cards,
+                "卡牌图鉴 " + foundCards + " / " + totalCards,
                 () => Show(Tab.Cards));
 
-            TabButton("TabEnemies", 342f, 330f, active == Tab.Enemies,
-                "敌 人 图 鉴  " + foundEnemies + " / " + totalEnemies,
+            TabButton("TabEnemies", 376f, 360f, active == Tab.Enemies,
+                "敌人图鉴 " + foundEnemies + " / " + totalEnemies,
                 () => Show(Tab.Enemies));
 
-            TabButton("TabMech", 684f, 240f, active == Tab.Mechanics,
+            TabButton("TabMech", 752f, 220f, active == Tab.Mechanics,
                 "机 制 说 明", () => Show(Tab.Mechanics));
 
-            TabButton("TabAchi", 936f, 330f, active == Tab.Achievements,
-                "成 就 档 案  " + App.Meta.Unlocked.Count + " / " + totalAchievements,
+            TabButton("TabAchi", 988f, 360f, active == Tab.Achievements,
+                "成就档案 " + App.Meta.Unlocked.Count + " / " + totalAchievements,
                 () => Show(Tab.Achievements));
 
             var rule = Ui.Solid("TabRule", body, Theme.WithAlpha(Theme.Paper, 0.14f));
             rule.raycastTarget = false;
-            Ui.Fixed(rule.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(0f, -64f), new Vector2(1668f, 1.5f));
+            var rr = rule.rectTransform;
+            rr.anchorMin = new Vector2(0f, 1f);
+            rr.anchorMax = new Vector2(1f, 1f);
+            rr.pivot = new Vector2(0f, 1f);
+            rr.offsetMin = new Vector2(0f, -64f);
+            rr.offsetMax = new Vector2(0f, -62.5f);
         }
 
         /// <summary>页签就是一行文字：选中页左缘朱红短杠 + 纸白粗体，未选中压暗；不做票券底板。</summary>
@@ -157,10 +162,11 @@ namespace Slime.Game
 
             var label = Ui.Label("Caption", tab, caption, Theme.Body,
                 active ? Theme.Paper : Theme.WithAlpha(Theme.Paper, 0.52f), TextAlignmentOptions.Left);
-            label.characterSpacing = 2f;
+            label.characterSpacing = 1f;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
             label.fontStyle = active ? FontStyles.Bold : FontStyles.Normal;
             Ui.Fixed(label.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(18f, 0f), new Vector2(width - 18f, 40f));
+                new Vector2(18f, 0f), new Vector2(width - 18f, 44f));
 
             HollowUi.RowHit(tab, onClick, onHover: on =>
             {
@@ -211,7 +217,7 @@ namespace Slime.Game
 
             var header = Ui.Flat("SeriesHeader", parent,
                 Theme.WithAlpha(Theme.Darken(color, 0.78f), 0.95f), Theme.WithAlpha(color, 0.6f), 1, true);
-            Ui.FixedSize(header.gameObject, 1660f, 64f);
+            Ui.FixedSize(header.gameObject, 1664f, 64f);
 
             // 整条标题就是折叠开关：系列多、牌多时先收起来再找想看的那个系列。
             var btn = header.gameObject.AddComponent<Button>();
@@ -593,7 +599,7 @@ namespace Slime.Game
 
             var header = Ui.Flat("EnemySection", parent,
                 Theme.WithAlpha(Theme.Darken(accent, 0.78f), 0.95f), Theme.WithAlpha(accent, 0.55f), 1);
-            Ui.FixedSize(header.gameObject, 1660f, 64f);
+            Ui.FixedSize(header.gameObject, 1664f, 64f);
 
             var bar = Ui.Solid("Bar", header.transform, accent);
             bar.raycastTarget = false;
@@ -1143,6 +1149,8 @@ namespace Slime.Game
             scroll.content = content;
             scroll.horizontal = false;
             scroll.vertical = true;
+            var gate = viewport.gameObject.AddComponent<ViewportRaycastFilter>();
+            gate.Bind(scroll);
             scroll.scrollSensitivity = 46f;
             scroll.movementType = ScrollRect.MovementType.Elastic;
 

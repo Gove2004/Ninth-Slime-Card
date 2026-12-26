@@ -335,6 +335,8 @@ namespace Slime.Game
             scroll.movementType = ScrollRect.MovementType.Elastic;
             scroll.scrollSensitivity = 28f;
             scroll.inertia = true;
+            var gate = viewportRt.gameObject.AddComponent<ViewportRaycastFilter>();
+            gate.Bind(scroll);
             return scroll;
         }
 
@@ -469,5 +471,61 @@ namespace Slime.Game
         }
 
         #endregion
+    }
+
+    /// <summary>
+    /// 滚出 viewport 的行会被 RectMask2D 裁掉看不见，但按钮命中框仍在原位。
+    /// 这里按行中心是否落在 viewport 内开关 blocksRaycasts，防止盲点误触不可见行。
+    /// </summary>
+    public sealed class ViewportRaycastFilter : MonoBehaviour
+    {
+        private ScrollRect scroll;
+
+        public void Bind(ScrollRect sr)
+        {
+            scroll = sr;
+            Refresh();
+        }
+
+        private void LateUpdate()
+        {
+            Refresh();
+        }
+
+        private void Refresh()
+        {
+            if (scroll == null || scroll.content == null || scroll.viewport == null)
+            {
+                return;
+            }
+
+            // InverseTransformPoint 以 pivot 为原点返回坐标，直接与半宽半高比较即可。
+            float halfW = scroll.viewport.rect.width * 0.5f;
+            float halfH = scroll.viewport.rect.height * 0.5f;
+            var content = scroll.content;
+            for (int i = 0; i < content.childCount; i++)
+            {
+                var child = content.GetChild(i) as RectTransform;
+                if (child == null || !child.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                Vector3 localCenter = scroll.viewport.InverseTransformPoint(
+                    child.TransformPoint(child.rect.center));
+                bool inside = Mathf.Abs(localCenter.x) <= halfW && Mathf.Abs(localCenter.y) <= halfH;
+
+                var cg = child.GetComponent<CanvasGroup>();
+                if (cg == null && !inside)
+                {
+                    cg = child.gameObject.AddComponent<CanvasGroup>();
+                }
+
+                if (cg != null)
+                {
+                    cg.blocksRaycasts = inside;
+                }
+            }
+        }
     }
 }

@@ -49,17 +49,15 @@ namespace Slime.Game
 
             var bindings = new List<ScreenLayoutBinder.Binding>();
 
-            var title = Ui.Label("Title", Root, "第九张史莱姆牌", 72, Theme.Paper, TextAlignmentOptions.Center);
+            var title = Ui.Label("Title", Root, "第九张史莱姆牌", 80, Theme.Paper, TextAlignmentOptions.Center);
             title.characterSpacing = 6f;
             var titleGroup = HollowUi.Group(title.rectTransform, 0f);
             Ui.Fixed(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -344f), new Vector2(768f, 90f));
+                new Vector2(0f, -332f), new Vector2(860f, 104f));
             HollowUi.FadeGroup(titleGroup, 0f, 1f, 0.30f);
-            bindings.Add(HollowUi.Top(title.rectTransform, 344f, 90f, 0f, true, 0f, false, title, 72));
+            bindings.Add(HollowUi.Top(title.rectTransform, 332f, 104f, 0f, true, 0f, false, title, 80));
 
-            menu = new HollowMenu(Root, "MenuList", 70f, 34f, 26);
-            Ui.Fixed(menu.Root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -596f), new Vector2(768f, 244f));
+            menu = new HollowMenu(Root, "MenuList", 102f, 72f, 40);
             var menuGroup = HollowUi.Group(menu.Root, 0f);
             menu.Add("开始旅程", () => Transition(() => App.Push(new ModeSelectScreen())));
             menu.Add("牌库", () => Transition(() => App.Push(new CodexScreen(CodexScreen.Tab.Cards))));
@@ -70,19 +68,21 @@ namespace Slime.Game
             }));
             menu.Select(0, false);
             HollowUi.FadeGroup(menuGroup, 0f, 1f, 0.25f, 0.06f);
-            bindings.Add(HollowUi.Top(menu.Root, 596f, 244f));
+            Ui.Fixed(menu.Root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
+                new Vector2(0f, -590f), new Vector2(768f, 380f));
+            bindings.Add(HollowUi.Top(menu.Root, 590f, 380f));
 
-            var copyright = Ui.Label("CornerLeft", Root, "© 2026 Ninth Slime Card", 16,
-                Theme.WithAlpha(Theme.Paper, 0.40f), TextAlignmentOptions.Left);
+            var copyright = Ui.Label("CornerLeft", Root, "© 2026 Ninth Slime Card", Theme.Micro,
+                Theme.WithAlpha(Theme.Paper, 0.52f), TextAlignmentOptions.Left);
             Ui.Fixed(copyright.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 0f),
-                new Vector2(64f, 18f), new Vector2(300f, 20f));
-            bindings.Add(HollowUi.Bottom(copyright.rectTransform, 18f, 20f, 300f, true, 64f, copyright, 16));
+                new Vector2(64f, 20f), new Vector2(420f, 34f));
+            bindings.Add(HollowUi.Bottom(copyright.rectTransform, 20f, 34f, 420f, true, 64f, copyright, Theme.Micro));
 
-            var version = Ui.Label("CornerRight", Root, "v7.0.0", 16,
-                Theme.WithAlpha(Theme.Paper, 0.40f), TextAlignmentOptions.Right);
+            var version = Ui.Label("CornerRight", Root, "v7.0.0", Theme.Micro,
+                Theme.WithAlpha(Theme.Paper, 0.52f), TextAlignmentOptions.Right);
             Ui.Fixed(version.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-64f, 18f), new Vector2(240f, 20f));
-            bindings.Add(HollowUi.Bottom(version.rectTransform, 18f, 20f, 240f, false, 64f, version, 16));
+                new Vector2(-64f, 20f), new Vector2(260f, 34f));
+            bindings.Add(HollowUi.Bottom(version.rectTransform, 20f, 34f, 260f, false, 64f, version, Theme.Micro));
 
             if (Festival.IsActive)
             {
