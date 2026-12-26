@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | `Assets/Resources/Art/Cards/Card_<卡名>.png` | 卡面插画，文件名与 `cards.csv` 的「名称」列一致 | 384×512，索引色 PNG，≤255 不透明色 |
 | `Assets/Resources/Art/Monsters/<sprite>.png` | 敌人立绘，key 为 `EnemyDef.Sprite` | 512×512，索引色 PNG |
-| `Assets/Resources/Art/Node/node_<key>.png` | 非战斗遭遇卡海报插画，key 为 `event` / `shop` / `rest` / `treasure` | 512×450（比例约 1.139:1，对齐遭遇卡海报框），索引色 PNG ≤255 色 |
+| `Assets/Resources/Art/Node/node_<key>.png` | 非战斗遭遇卡海报与节点插画，key 为 `event` / `shop` / `rest` / `treasure` / `treasure_closed` | 512×450（比例约 1.139:1，对齐遭遇卡海报框），索引色 PNG ≤255 色 |
 | `Assets/Resources/Art/Summons/<sprite>.png` | 召唤物立绘，key 为 `SummonDef.Sprite` | 512×512，索引色 PNG |
 | `Assets/Resources/Art/Char/hero.png` | 主角立绘（仅此一张） | 512×512 |
 | `Assets/Resources/Art/Bg/<key>.png` | 场景背景；默认主城图 `bg_main` 兜底 | 1440×810 或同比例，索引色 PNG |
@@ -30,7 +30,7 @@
 | --- | --- | --- |
 | `ArtLib.Card(卡名)` | `Art/Cards/Card_<卡名>` | 返回 null，调用方回退程序化卡面 |
 | `ArtLib.Monster(sprite)` | `Art/Monsters/<sprite>` | 返回 null，回退 `SpriteForge.Slime` 等 |
-| `ArtLib.Node(key)` | `Art/Node/node_<key>`（`event`/`shop`/`rest`/`treasure`） | 返回 null，遭遇卡回退彩色块 + 墨色大字 `NodeKinds.Glyph` |
+| `ArtLib.Node(key)` | `Art/Node/node_<key>`（`event`/`shop`/`rest`/`treasure`/`treasure_closed`） | 返回 null：遭遇卡回退 `NodeKinds.Glyph` 大字，宝箱屏回退另一张宝箱插画或文字 |
 | `ArtLib.Summon(sprite)` | `Art/Summons/<sprite>` | 返回 null，回退 `SpriteForge.Summon` |
 | `ArtLib.Bg(key)` / `ArtLib.BgMain` | `Art/Bg/<key>` / `Art/Bg/bg_main` | 返回 null，`GameApp.SetBackground` 回退 `bg_main` |
 | `ArtLib.Decor(key)`、`Hero`、`Mana`、`Blood`、`Trophy`、`Score` | 对应目录 | 返回 null，调用方自行程序化 |

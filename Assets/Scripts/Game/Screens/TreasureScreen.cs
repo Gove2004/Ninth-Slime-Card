@@ -11,9 +11,10 @@ namespace Slime.Game
     /// </summary>
     public sealed class TreasureScreen : NodeScreen
     {
-        private const float CardScale = 1.12f;
-        private const float CardX = -340f;
-        private const float CardY = 20f;
+        private const float CardScale = 1.16f;
+        private const float CardX = -108f;
+        private const float CardBottom = 293f;
+        private const float ColumnLeft = 84f;
 
         private RectTransform body;
         private CardDef card;
@@ -37,6 +38,11 @@ namespace Slime.Game
         {
             Ui.ClearChildren(body);
 
+            // 右栏文字落在 NodeScreen 左压暗渐变之外，补一层向右渐强的柔压暗保证小字对比度
+            var veil = Ui.Panel("RightVeil", body,
+                SpriteForge.ScrimH(64, 64, new Color(0.02f, 0.02f, 0.03f, 1f), 0.12f, 0.62f), Color.white);
+            Ui.Stretch(veil.rectTransform, 0f, 0f, 0f, 0f);
+
             if (!opened)
             {
                 buildChest();
@@ -46,71 +52,86 @@ namespace Slime.Game
             buildContent();
         }
 
-        // ---------------------------------------------------------------- 未开启：左箱右文
+        // ---------------------------------------------------------------- 未开启：左大幅插画右文
 
         private void buildChest()
         {
-            var chest = Ui.Node("Chest", body);
-            Ui.Fixed(chest, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(-290f, 18f), new Vector2(480f, 400f));
+            var frame = BuildTreasureArt("treasure_closed", new Vector2(-420f, 22f), new Vector2(536f, 474f), true);
 
-            var glow = Ui.Panel("Glow", chest, SpriteForge.Glow(256, Theme.Gold),
-                Theme.WithAlpha(Color.white, 0.14f));
-            Ui.Fixed(glow.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, -10f), new Vector2(860f, 860f));
+            // 插画本体也可点击开启，手机端少点一次小目标
+            var artBtn = frame.gameObject.AddComponent<Button>();
+            artBtn.targetGraphic = frame;
+            artBtn.transition = Selectable.Transition.None;
+            artBtn.onClick.AddListener(onOpen);
+            Tween.PopIn(frame.rectTransform, 0f, 0.92f, 0.32f);
 
-            var baseBox = Ui.Ticket("Base", chest, 16,
-                Theme.WithAlpha(Theme.Darken(Theme.Gold, 0.74f), 0.97f), Theme.WithAlpha(Theme.Gold, 0.85f), 2);
-            Ui.Fixed(baseBox.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 22f), new Vector2(452f, 252f));
+            // 右栏：一句大字 + 收益说明 + 唯一主行动「打开」
+            const float left = -72f;
+            const float rightAnchorW = 640f;
+            var kicker = Ui.Label("Kicker", body, "宝 箱 遗 珍", Theme.Caption, Theme.Gold, TextAlignmentOptions.Left);
+            kicker.characterSpacing = 5f;
+            Ui.Fixed(kicker.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(left + 2f, 176f), new Vector2(rightAnchorW, 40f));
 
-            var lid = Ui.Ticket("Lid", chest, 22,
-                Theme.WithAlpha(Theme.Darken(Theme.Gold, 0.64f), 0.98f), Theme.WithAlpha(Theme.Gold, 0.92f), 2);
-            Ui.Fixed(lid.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 252f), new Vector2(452f, 162f));
+            var headline = Ui.Label("Headline", body, "未 启 的 宝 藏", Theme.H1, Theme.Paper,
+                TextAlignmentOptions.Left);
+            headline.characterSpacing = 3f;
+            Ui.Fixed(headline.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(left, 100f), new Vector2(rightAnchorW, 88f));
 
-            // 盖顶一道亮面：只有描边的话，箱盖会和箱体糊成一整块金色
-            var shine = Ui.Solid("Shine", lid.transform, Theme.WithAlpha(Theme.Lighten(Theme.Gold, 0.4f), 0.34f));
-            shine.raycastTarget = false;
-            Ui.Fixed(shine.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
-                new Vector2(0f, -18f), new Vector2(316f, 10f));
+            var meta = Ui.Label("Meta", body, "金 币 与 一 张 精 选 好 牌", Theme.Body, Theme.TextDim,
+                TextAlignmentOptions.Left);
+            meta.characterSpacing = 2f;
+            Ui.Fixed(meta.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(left + 2f, 34f), new Vector2(rightAnchorW, 42f));
 
-            for (int i = 0; i < 2; i++)
+            var rule = Ui.Solid("Rule", body, Theme.WithAlpha(Theme.Paper, 0.14f));
+            rule.raycastTarget = false;
+            Ui.Fixed(rule.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(left, -14f), new Vector2(620f, 2f));
+
+            var flavor = Ui.Label("Flavor", body, "锁 着 ， 但 没 有 钥 匙 孔", Theme.Caption, Theme.TextDim,
+                TextAlignmentOptions.Left);
+            flavor.characterSpacing = 2f;
+            Ui.Fixed(flavor.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(left + 2f, -60f), new Vector2(rightAnchorW, 38f));
+
+            var open = Ui.PrimaryButton("Open", body, "打 开 宝 箱", Theme.H3, onOpen);
+            Ui.Fixed(open.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(left, -158f), new Vector2(480f, 104f));
+
+            var hint = Ui.Label("Hint", body, "点 击 左 侧 宝 箱 插 画 也 可 开 启", Theme.Caption, Theme.TextDim,
+                TextAlignmentOptions.Left);
+            Ui.Fixed(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
+                new Vector2(left + 2f, -244f), new Vector2(rightAnchorW, 38f));
+        }
+
+        /// <summary>宝箱插画装裱：墨色直角衬框 + 细金边 + 内缩画芯；缺图时退回另一张宝箱插画或文字。</summary>
+        private Image BuildTreasureArt(string key, Vector2 center, Vector2 frameSize, bool clickable)
+        {
+            var glow = Ui.Panel("Glow", body, SpriteForge.Glow(256, Theme.Gold),
+                Theme.WithAlpha(Color.white, 0.15f));
+            glow.rectTransform.anchorMin = glow.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+            glow.rectTransform.anchoredPosition = center;
+            glow.rectTransform.sizeDelta = new Vector2(860f, 860f);
+
+            var frame = Ui.Flat("TreasureFrame", body, Theme.WithAlpha(Theme.Ink, 0.88f),
+                Theme.WithAlpha(Theme.Gold, 0.62f), 2, clickable);
+            Ui.Fixed(frame.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), center, frameSize);
+
+            Sprite sprite = ArtLib.Node(key) ?? ArtLib.Node("treasure");
+            var art = Ui.Panel("Art", frame.transform, sprite, Color.white);
+            art.preserveAspect = true;
+            Ui.Stretch(art.rectTransform, 12f, 12f, 12f, 12f);
+
+            if (sprite == null)
             {
-                var strap = Ui.Solid("Strap", chest, Theme.WithAlpha(Theme.Gold, 0.5f));
-                strap.raycastTarget = false;
-                Ui.Fixed(strap.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                    new Vector2(i == 0 ? -140f : 140f, 22f), new Vector2(18f, 392f));
+                var fallback = Ui.Label("Fallback", frame.transform, "宝 箱", Theme.H1, Theme.Gold,
+                    TextAlignmentOptions.Center);
+                Ui.Stretch(fallback.rectTransform, 0f, 0f, 0f, 0f);
             }
 
-            var clasp = Ui.Ticket("Clasp", chest, 8, Theme.Gold, Theme.Lighten(Theme.Gold, 0.45f), 2);
-            Ui.Fixed(clasp.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                new Vector2(0f, 204f), new Vector2(76f, 96f));
-
-            var hole = Ui.Ticket("Hole", clasp.transform, 4, Theme.BgDeep, Color.clear, 0);
-            Ui.Fixed(hole.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                new Vector2(0f, 8f), new Vector2(14f, 28f));
-
-            Tween.PopIn(chest, 0f, 0.9f, 0.34f);
-
-            // 右栏：一句大字 + 本来就只有「打开」这一件事
-            const float left = 40f;
-            var headline = Ui.Label("Headline", body, "锁 着 ， 但 没 有 钥 匙 孔", Theme.H2 - 4, Theme.Paper,
-                TextAlignmentOptions.Left);
-            headline.characterSpacing = 2f;
-            Ui.Fixed(headline.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(left, 92f), new Vector2(620f, 64f));
-
-            var meta = Ui.Label("Meta", body, "金 币 与 一 张 牌", Theme.Body, Theme.TextDim,
-                TextAlignmentOptions.Left);
-            meta.characterSpacing = 3f;
-            Ui.Fixed(meta.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(left + 2f, 30f), new Vector2(620f, 36f));
-
-            var open = Ui.PrimaryButton("Open", body, "打 开 宝 箱", Theme.H3,
-                onOpen);
-            Ui.Fixed(open.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(left, -80f), new Vector2(420f, 96f));
+            return frame;
         }
 
         private void onOpen()
@@ -144,64 +165,66 @@ namespace Slime.Game
                 return;
             }
 
+            // 左插画 + 中卡面 + 右收益与决定，三栏等高一齐居中
+            BuildTreasureArt("treasure", new Vector2(-486f, 24f), new Vector2(436f, 387f), false);
+
             var view = CardView.Create(body, card, v => onTake());
-            view.SetPosition(new Vector2(CardX, CardY), 0f, CardScale);
-            view.Root.localScale = Vector3.one * (CardScale * 0.82f);
-            Tween.Scale(view.Root, CardScale * 0.82f, CardScale, 0.34f, Easing.OutBack);
+            view.SetPosition(new Vector2(CardX, CardBottom), 0f, CardScale);
+            view.Root.localScale = Vector3.one * (CardScale * 0.86f);
+            Tween.Scale(view.Root, CardScale * 0.86f, CardScale, 0.32f, Easing.OutBack);
 
-            // 右栏：金币收益作为一枚大号读数，下面才是对这张牌的两个决定
-            const float left = 40f;
+            const float left = ColumnLeft;
 
-            var goldCap = Ui.Label("GoldCap", body, "宝 箱 里 的 金 币", Theme.Caption, Theme.TextFaint,
+            var goldCap = Ui.Label("GoldCap", body, "宝 箱 里 的 金 币", Theme.Caption, Theme.TextDim,
                 TextAlignmentOptions.Left);
             goldCap.characterSpacing = 4f;
             Ui.Fixed(goldCap.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(left, 232f), new Vector2(520f, 32f));
+                new Vector2(left + 2f, 232f), new Vector2(560f, 38f));
 
-            var goldValue = Ui.Label("GoldValue", body, "+" + goldGained, 112, Theme.Gold,
+            var goldValue = Ui.Label("GoldValue", body, "+" + goldGained, Theme.Display, Theme.Gold,
                 TextAlignmentOptions.Left);
             goldValue.fontStyle = FontStyles.Bold;
             Ui.Fixed(goldValue.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(left - 4f, 128f), new Vector2(520f, 140f));
+                new Vector2(left - 4f, 120f), new Vector2(560f, 140f));
 
             var rule = Ui.Solid("GoldRule", body, Theme.WithAlpha(Theme.Paper, 0.14f));
             rule.raycastTarget = false;
             Ui.Fixed(rule.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(left, 52f), new Vector2(520f, 1f));
+                new Vector2(left, 46f), new Vector2(560f, 2f));
 
-            var cardCap = Ui.Label("CardCap", body, "卡 牌", Theme.Caption, Theme.TextFaint,
+            var cardCap = Ui.Label("CardCap", body, "卡 牌", Theme.Caption, Theme.TextDim,
                 TextAlignmentOptions.Left);
             cardCap.characterSpacing = 4f;
             Ui.Fixed(cardCap.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(left, 12f), new Vector2(520f, 32f));
+                new Vector2(left + 2f, 10f), new Vector2(560f, 38f));
 
             var cardName = Ui.Label("CardName", body, card.Name, Theme.H2, Theme.Paper,
                 TextAlignmentOptions.Left);
             cardName.characterSpacing = 3f;
             Ui.Fixed(cardName.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(left - 2f, -36f), new Vector2(620f, 60f));
+                new Vector2(left - 2f, -44f), new Vector2(620f, 64f));
 
             if (taken)
             {
                 view.SetDimmed(true);
                 var done = Ui.PrimaryButton("Done", body, "继 续 前 行", Theme.H3, Leave);
                 Ui.Fixed(done.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                    new Vector2(left, -190f), new Vector2(420f, 92f));
+                    new Vector2(left, -166f), new Vector2(440f, 96f));
                 return;
             }
 
             var take = Ui.PrimaryButton("Take", body, "收 入 牌 组", Theme.H3, onTake);
             Ui.Fixed(take.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(left, -168f), new Vector2(420f, 92f));
+                new Vector2(left, -166f), new Vector2(440f, 96f));
 
-            var skip = Ui.GhostButton("Skip", body, "不 要", Theme.H3, () =>
+            var skip = Ui.GhostButton("Skip", body, "不 要", Theme.H4, () =>
             {
                 App.Audio.PlaySfx("ui_back");
                 App.Toast("放弃了这张牌");
                 Leave();
             });
             Ui.Fixed(skip.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0f, 0.5f),
-                new Vector2(left, -276f), new Vector2(420f, 74f));
+                new Vector2(left, -274f), new Vector2(440f, 80f));
         }
 
         /// <summary>宝箱金币：随章节与层数走高，后期才够买得起商店里的稀有牌。</summary>

@@ -163,6 +163,6 @@ Slime.DevTools.LayoutAudit.Reset();
 | `CanvasScaler` 用 `MatchWidthOrHeight=0.5` 时 20:9 手机逻辑高被压到约 966 | 固定用 `ScreenMatchMode.Expand`（逻辑高恒 1080、逻辑宽 ≥1920），横向多出的宽度用左右拉伸与右锚吸收，见 `architecture.md` |
 | 写死 1920/1660 宽的通栏线、行底板、右侧文字在超宽屏断头或悬空 | 底线与行用 `Ui.Stretch`（左右锚），右侧读数/箭头用右锚；成组内容保持居中 |
 | 竖排标题折成两列、页签数字折到下一行压分组头 | 竖排与单行页签加 `textWrappingMode = NoWrap`，收窄字距并给够框宽；页签用紧凑单行文案 |
-| `Ui.VerticalScroll` 自定义行被压扁，或滚出视口的行挡住底部按钮点击 | 行挂 `LayoutElement` 给足高；视口必须挂 `ViewportRaycastFilter`（`Ui.VerticalScroll` 自带），`RectMask2D` 只裁画面不裁点击 |
+| `Ui.VerticalScroll` 自定义行被压扁，或滚出视口的行挡住底部按钮点击 | 行挂 `LayoutElement` 给足高；视口必须挂 `ViewportRaycastFilter`（`Ui.VerticalScroll` 自带），`RectMask2D` 只裁画面不裁点击；网格选牌（`CardGrid`）直接放在 `content` 下即可，过滤器会自动按子格过滤而放过 Grid 容器 |
 | `ScreenLayoutBinder` 把控件字号改小 | `HollowUi.Top/Bottom` 传入的 `baseFont` 参数必须与期望字号一致，Binder 会按 `H/1080` 重算 `baseFont` |
 | `ucli.py eval` 里写 `ScrollRect` 报 `Code compilation failed`；`script.recompile_status` 返回 `candidates` | `eval` 内用全限定 `UnityEngine.UI.ScrollRect`；等编译结束用 `eval_file` 轮询 `UnityEditor.EditorApplication.isCompiling` |

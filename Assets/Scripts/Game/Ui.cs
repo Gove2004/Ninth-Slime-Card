@@ -474,8 +474,10 @@ namespace Slime.Game
     }
 
     /// <summary>
-    /// 滚出 viewport 的行会被 RectMask2D 裁掉看不见，但按钮命中框仍在原位。
-    /// 这里按行中心是否落在 viewport 内开关 blocksRaycasts，防止盲点误触不可见行。
+    /// 滚出 viewport 的行或卡格会被 RectMask2D 裁掉看不见，但按钮命中框仍在原位。
+    /// 这里按中心是否落在 viewport 内开关 blocksRaycasts，防止盲点误触不可见项。
+    /// 注意：content 下若直接放整张 Grid 容器，不能对容器做判定（容器比视口高时中心必在视口外，
+    /// 一关容器射线整张网格全废），必须下钻到 Grid 的每个子格逐个判定。
     /// </summary>
     public sealed class ViewportRaycastFilter : MonoBehaviour
     {
@@ -511,20 +513,39 @@ namespace Slime.Game
                     continue;
                 }
 
-                Vector3 localCenter = scroll.viewport.InverseTransformPoint(
-                    child.TransformPoint(child.rect.center));
-                bool inside = Mathf.Abs(localCenter.x) <= halfW && Mathf.Abs(localCenter.y) <= halfH;
-
-                var cg = child.GetComponent<CanvasGroup>();
-                if (cg == null && !inside)
+                if (child.GetComponent<GridLayoutGroup>() != null)
                 {
-                    cg = child.gameObject.AddComponent<CanvasGroup>();
+                    ApplyGate(child, halfW, halfH, true);
+                    for (int j = 0; j < child.childCount; j++)
+                    {
+                        var cell = child.GetChild(j) as RectTransform;
+                        if (cell != null && cell.gameObject.activeInHierarchy)
+                        {
+                            ApplyGate(cell, halfW, halfH, false);
+                        }
+                    }
+                    continue;
                 }
 
-                if (cg != null)
-                {
-                    cg.blocksRaycasts = inside;
-                }
+                ApplyGate(child, halfW, halfH, false);
+            }
+        }
+
+        private void ApplyGate(RectTransform item, float halfW, float halfH, bool forceOn)
+        {
+            Vector3 localCenter = scroll.viewport.InverseTransformPoint(
+                item.TransformPoint(item.rect.center));
+            bool inside = forceOn || (Mathf.Abs(localCenter.x) <= halfW && Mathf.Abs(localCenter.y) <= halfH);
+
+            var cg = item.GetComponent<CanvasGroup>();
+            if (cg == null && !inside)
+            {
+                cg = item.gameObject.AddComponent<CanvasGroup>();
+            }
+
+            if (cg != null)
+            {
+                cg.blocksRaycasts = inside;
             }
         }
     }

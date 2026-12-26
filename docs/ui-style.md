@@ -17,7 +17,7 @@
 | 在几个命名选项里挑一个（进菜单、选模式、选祝福、选事件分支、调设置） | **纯文字单列行**：透明命中区 + 左缘色条/大序号 + 标题 + 读数 + 行底细线 + 右端箭头 | Home、Settings、Pause、ModeSelect、Rest 选项、Event 选项、Result |
 | 展开一个参数去改（难度、起手、禁选） | **不透明全屏 Picker**：`PickerHeader` + 纵向滚动文字行 + 底部确定/取消 | RunConfirm |
 | 从牌组里挑一张具体的牌（锻造升级、商店删牌、奖励满牌组替换） | **真实卡面网格**（5 列），不看名字看卡面 | Rest/Shop/RewardOverlay |
-| 查看/挑选一件有独立美术的实体（遭遇卡、奖励候选卡、商店货架、图鉴条目、宝箱） | 卡面/立绘/切角票券**仅作内容载体**（`Ui.Ticket` 只给卡面、遭遇卡、宝箱），外层页面仍守本规范 | Chapter、Reward 候选、Shop 货架、Codex、Treasure、Battle |
+| 查看/挑选一件有独立美术的实体（遭遇卡、奖励候选卡、商店货架、图鉴条目、宝箱） | 卡面/立绘/插画海报**仅作内容载体**（`Ui.Ticket` 只给卡面与遭遇卡，宝箱插画用 `Ui.Flat` 细金边装裱），外层页面仍守本规范 | Chapter、Reward 候选、Shop 货架、Codex、Treasure、Battle |
 
 核心分歧点：**「选项」不加框，「内容」才给容器**。给选项套票券底板、给卡名列表代替卡面，都是错的方向。
 
@@ -161,9 +161,9 @@ HollowUi.PadCardGrid(grid, cards.Count);                    // 必须在填完�
 | `LinkButton` | 仅文字 + 细下划线 | 低权重入口（图鉴、牌库、返回） |
 | 纯文字行 / `TextAction` | 无底、无框，悬停提亮 | 任何列表式选择 |
 
-右下角不放无依托悬浮小字按钮：战斗中「结束回合」是右下锚 `(-64, 344)` 的 320×84 `Ui.Flat` 面板（`Theme.H4` 居中 + 底部 3px 色线），其上方 `(-64, 440)` 放 320×58 的「暂停 Esc」面板（`Theme.Caption`）。同屏主 CTA 不超过一个。按钮文字用两字间隔（`确 定`）只在色块按钮与 Ghost 按钮上使用，列表标题照常写。
+右下角不放无依托悬浮小字按钮：战斗中「结束回合」是右下锚 `(-64, 344)` 的 320×84 `Ui.Flat` 面板（`Theme.H4` 居中 + 底部 3px 色线）；「暂停 Esc」是独立放在右侧中段的 280×80 `Ui.Flat` 面板（右下锚 `(-64, 616)`、`Theme.Caption`），位于敌方状态区下方并与结束回合保持约 188px 净距，不与主行动紧邻。同屏主 CTA 不超过一个。按钮文字用两字间隔（`确 定`）只在色块按钮与 Ghost 按钮上使用，列表标题照常写。
 
-**界面构件一律用 `Ui.Flat`**（`SpriteForge.RoundedRect(radius=0)`）：直角平涂底板，无切角、无浮雕渐变。按钮、二次确认面板、图鉴分组头/详情面板、Toast、机制弹层、教程气泡、开机印章、卡面角签都走它。`Ui.Ticket`（`SpriteForge.CutPanel`）只保留给卡面本体、费用角签、遭遇卡海报、宝箱盖板这些有实体美术的载体。
+**界面构件一律用 `Ui.Flat`**（`SpriteForge.RoundedRect(radius=0)`）：直角平涂底板，无切角、无浮雕渐变。按钮、二次确认面板、图鉴分组头/详情面板、Toast、机制弹层、教程气泡、开机印章、卡面角签、宝箱插画衬框都走它。`Ui.Ticket`（`SpriteForge.CutPanel`）只保留给卡面本体、费用角签、遭遇卡海报这些实体载体。
 
 ### 5.7 背景与节庆
 
@@ -178,12 +178,12 @@ HollowUi.PadCardGrid(grid, cards.Count);                    // 必须在填完�
 | `ModeSelectScreen` | 两行文字选项（01 冒险 / 02 无限年）+ 竖排标题（`NoWrap` 单列），左缘系列色条、大序号、标题、副文、箭头；`Veil` 0.62 + 左侧压暗 |
 | `RunConfirmScreen` | 顶栏 `PickerHeader`；`BuildContinue` 继续局为章节名 + 进度/生命大数字 + 三格小读数 + 两条横向拉伸行动文字行 + 底部返回；`BuildConfigure` 新局为难度三档文字分段 + 横向拉伸起手/禁选值行（读数右锚）+ 朱红覆盖警告 + 560×108 开始按钮 + 右侧返回。行点击进滚动式不透明 Picker（行高 66） |
 | `ChapterScreen` | 三张遭遇卡海报选一：上半 61% 海报区——战斗/精英/首领直接放该卡 `EnemyId` 对应敌人立绘（色块衬底，缺图回退 `SpriteForge.Slime`），事件/商人/篝火/宝箱放 `ArtLib.Node` 专属插画（四边留色纸边避开切角；缺图回退 `NodeKinds.Glyph` 大字）；左上角深色半透明 `01/02/03` 序号角签（`Theme.Caption`）；下半 Tag 框高 38、标题在其下 44 处（高 80），不叠 Tag。首领单卡放大居中 |
-| `NodeScreen` / `TreasureScreen` | 展示节点/宝箱与卡面，无选项列表；竖排标题 `NoWrap` |
+| `NodeScreen` / `TreasureScreen` | 节点骨架：竖排标题 `NoWrap` + 右侧内容 `body`。宝箱屏不用程序化几何箱：未开启 = 左侧 `ArtLib.Node("treasure_closed")` 大幅插画（`Ui.Flat` 墨色衬框 536×474 细金边、可点击开启）+ 右栏标题/收益/`H1` 主标题与 480×104「打开宝箱」；已开启 = 左 `ArtLib.Node("treasure")` 插画（436×387）+ 中奖励卡（1.16 倍）+ 右金币大读数（`Theme.Display`）/卡名/收入与放弃按钮。内容区自带向右渐强的 `RightVeil` 压暗保证右栏小字对比度 |
 | `RestScreen` | 两行文字选项（01 锻造 / 02 休息）+ 锻造卡面网格（相对 body 横向拉伸）+ 底部跳过 Ghost（`Theme.Body` 480×76） |
 | `ShopScreen` | 货架为真实卡面，价格用下方纯文字读数；删牌走横向拉伸滚动卡面网格 + 左下取消按钮 |
 | `EventScreen` | 事件正文 + 文字选项行（不可用行无命中） |
 | `RewardOverlay` | 不透明 `BgDeep` 底 + `PickerHeader` 式顶栏 + 1.5 倍候选卡（底边 y=250、间距 76）+ `Tag`（y=182 高 42，宽 200）+ 底部 `Skip`（340×76）；满牌组走替换卡面网格（`(80,152,80,132)` + 左下 600×76 取消） |
-| `BattleScreen` | 手牌扇形（`HandScale=0.95`、`HandBottom=28`、最大宽 1280）居中；右上敌方名 `H4`/意图 `Body`/血 `Body`/520 宽血线/状态 `Caption` 均右锚 `x=-80`；左上玩家血 `H3`/能量 `Body`/增益 `Caption`/召唤物区（y 随教程气泡偏移 244 或 44）；顶部层数/回合 `Caption`、横幅 `Body`；右下「结束回合」面板与「暂停」面板 |
+| `BattleScreen` | 手牌扇形（`HandScale=0.95`、`HandBottom=28`、最大宽 1280）居中；右上敌方名 `H4`/意图 `Body`/血 `Body`/520 宽血线/状态 `Caption` 均右锚 `x=-80`；左上玩家血 `H3`/能量 `Body`/增益 `Caption`/召唤物区（y 随教程气泡偏移 244 或 44）；顶部层数/回合 `Caption`、横幅 `Body`；右下「结束回合」面板（底锚 `(-64,344)` 320×84），右侧中段「暂停」面板（底锚 `(-64,616)` 280×80，与结束回合净距 188px） |
 | `PauseMenuOverlay` | `HollowMenu` 纵向文字菜单（96/68/38）+ 目标 alpha 0.96 的 `BgDeep` 遮罩 |
 | `ResultScreen` / `SettingsScreen` | `HollowMenu` + 文字行；Result 重试 `Theme.Body` 高 44 宽 280 不折行，meta 用 `Micro`；Settings 菜单 84/62/32 |
 | `CodexScreen` | 四页签紧凑单行文案（`NoWrap`、`Theme.Body` 高 44、位置宽 0/376/752/988 分别宽 360/360/220/360）+ 横向拉伸 `TabRule` + 纯文字页签选中态；竖排标题 `NoWrap`；`content` 从顶 82 到底 8 拉伸；卡面网格与分组头统一宽 1664；滚动列表挂 `ViewportRaycastFilter` |
@@ -191,7 +191,7 @@ HollowUi.PadCardGrid(grid, cards.Count);                    // 必须在填完�
 ## 7. 禁止清单
 
 - 不用圆角卡片做选项容器，不用居中横幅/徽章条做标题。
-- 不用 `Ui.Ticket` 做界面构件（按钮、弹层、页签、分组条）；它只给卡面本体、遭遇卡、宝箱这类实体载体。
+- 不用 `Ui.Ticket` 做界面构件（按钮、弹层、页签、分组条）；它只给卡面本体、遭遇卡这类实体载体。
 - 不用只写卡名的列表替代选牌；选牌必须是完整卡面网格。
 - 不在一屏内放多个纸白主 CTA。
 - 不全屏铺 `Seal` 朱红；朱红只做短杠、强调、选中标记。
@@ -205,7 +205,7 @@ HollowUi.PadCardGrid(grid, cards.Count);                    // 必须在填完�
 
 - 颜色、字号、间距：`Theme`（`Theme.H2`、`Theme.Body`、`Theme.Caption`、`Theme.Micro`、`Theme.Seal`、`Theme.SeriesColor` 等）。
 - 基础控件：`Ui.Node / Fixed / Stretch / Solid / Label / Flat / Ticket / TextButton / GhostButton / LinkButton / PrimaryButton / VerticalScroll / Vert / ClearChildren / MeasureTextHeight / Grid / FixedSize`；`Flat` 是构件底板，`Ticket` 是实体载体。
-- 视口点击过滤：`ViewportRaycastFilter`（挂在滚动视口节点上，调 `Bind(scrollRect)`）。`Ui.VerticalScroll` 已自动挂载；手写滚动容器（如 `CodexScreen.MakeScroll`）要手动挂。**`RectMask2D` 只裁像素不裁按钮射线**，视口外的行不关掉 `CanvasGroup.blocksRaycasts` 会挡住底部按钮周围的点击。
+- 视口点击过滤：`ViewportRaycastFilter`（挂在滚动视口节点上，调 `Bind(scrollRect)`）。`Ui.VerticalScroll` 已自动挂载；手写滚动容器（如 `CodexScreen.MakeScroll`）要手动挂。**`RectMask2D` 只裁像素不裁按钮射线**，视口外的行不关掉 `CanvasGroup.blocksRaycasts` 会挡住底部按钮周围的点击。**`content` 下直接放 `GridLayoutGroup` 卡网格（选牌网格）时，过滤器自动下钻逐个 `Cell` 判定射线，容器本身强制保持可点**——不能把整张 Grid 当一行判定，否则 Grid 比视口高时中心落在视口外会关掉整片网格的点击。
 - Hollow 结构：`HollowUi.Top / Bottom / Bind / Group / FadeGroup / PickerHeader / RowHit / TextAction / CardGrid / PadCardGrid / CardCell / CardCellTag`，`HollowMenu`，`HollowInput`，`HollowPointer`。
 - 卡面：`CardView.Create(parent, card, onClick)`（216×312 逻辑尺寸，网格由 `CardCell` 放大）。
 - 排版辅助：`ScreenLayoutBinder`（百分比落位，`HollowUi.Top/Bottom` 生成其绑定）。

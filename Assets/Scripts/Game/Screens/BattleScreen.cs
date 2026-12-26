@@ -613,7 +613,8 @@ namespace Slime.Game
         {
             handRoot = Ui.Node("Hand", Root);
 
-            // 结束回合与暂停收在右侧手牌扇区上方：既不压手牌，拇指抬手即点。
+            // 结束回合收在右下手牌扇区上方；暂停放右侧中段敌方状态区下方，
+            // 与结束回合拉开近 190px 净距，避免手机上连点误开暂停。
             var endPanel = Ui.Flat("EndTurn", Root, Theme.WithAlpha(Theme.Ink, 0.80f),
                 Theme.WithAlpha(Theme.Paper, 0.38f), 2, true);
             Ui.Fixed(endPanel.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
@@ -638,7 +639,7 @@ namespace Slime.Game
             var pausePanel = Ui.Flat("PauseHint", Root, Theme.WithAlpha(Theme.Ink, 0.68f),
                 Theme.WithAlpha(Theme.Paper, 0.22f), 1, true);
             Ui.Fixed(pausePanel.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f),
-                new Vector2(-64f, 440f), new Vector2(320f, 58f));
+                new Vector2(-64f, 616f), new Vector2(280f, 80f));
             var pBtn = pausePanel.gameObject.AddComponent<Button>();
             pBtn.targetGraphic = pausePanel;
             pBtn.transition = Selectable.Transition.None;
